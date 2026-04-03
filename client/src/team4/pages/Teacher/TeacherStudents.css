@@ -1,0 +1,43 @@
+.teacher-students-grid { align-items: start; }
+.teacher-note { color: #6e7c96; line-height: 1.6; margin: 0 0 16px; }
+.teacher-student-search-list,
+.teacher-course-student-list { display: grid; gap: 12px; }
+.teacher-course-members { display: grid; gap: 12px; }
+.teacher-student-search-item,
+.teacher-course-student-item,
+.teacher-course-member-row {
+  padding: 14px 16px;
+  border: 1px solid #e3eaf8;
+  background: #fbfdff;
+  border-radius: 16px;
+}
+.teacher-student-search-item { display: grid; gap: 4px; }
+.teacher-student-search-item span,
+.teacher-course-student-header span,
+.teacher-course-member-row span { color: #586784; }
+.teacher-student-search-item small { color: #8391aa; }
+.student-course-selected-box { margin-bottom: 14px; }
+.teacher-course-student-item { display: grid; gap: 12px; }
+.teacher-course-student-header { display: grid; gap: 6px; }
+.teacher-course-tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.teacher-course-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #1f3c88;
+  font-size: 14px;
+  font-weight: 600;
+}
+.teacher-course-tag button {
+  border: none;
+  background: transparent;
+  color: #1f3c88;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}

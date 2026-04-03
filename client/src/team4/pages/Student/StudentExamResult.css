@@ -1,0 +1,5 @@
+.result-card { text-align: center; }
+.result-score-circle { width: 160px; height: 160px; border-radius: 50%; margin: 10px auto 22px; background: linear-gradient(180deg,#1d4ed8,#0f8a83); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; }
+.result-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.result-summary-grid div { background: #f7f9ff; border-radius: 18px; padding: 18px; }
+.result-summary-grid span { display: block; color: #6d7b95; margin-top: 6px; }

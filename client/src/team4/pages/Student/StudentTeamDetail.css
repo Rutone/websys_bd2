@@ -1,0 +1,7 @@
+.team-detail-meta { color: #687795; }
+.member-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.member-card { display: flex; gap: 14px; align-items: center; border-radius: 18px; border: 1px solid #e1e9f7; background: #fafcff; padding: 16px; }
+.member-avatar { width: 46px; height: 46px; border-radius: 50%; background: #0f8a83; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.member-name { font-weight: 700; margin-bottom: 4px; }
+.member-code { color: #6d7b95; font-size: 14px; }
+@media (max-width: 768px) { .member-list-grid { grid-template-columns: 1fr; } }

@@ -1,0 +1,8 @@
+.teacher-question-area, .teacher-exam-list { display: grid; gap: 12px; }
+.teacher-question-box, .teacher-exam-item { border-radius: 18px; border: 1px solid #e2eaf8; background: #f9fbff; padding: 14px; }
+.teacher-question-head { font-weight: 800; margin-bottom: 8px; }
+.teacher-option-input { margin-bottom: 10px; }
+.teacher-exam-item span { display: block; color: #6d7b95; margin-top: 6px; }
+.teacher-exam-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.teacher-question-title-row { margin-bottom: 8px; }
+@media (max-width: 768px) { .teacher-exam-item { display: grid; } }

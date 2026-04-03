@@ -1,0 +1,4 @@
+.admin-dashboard-grid { display: grid; gap: 22px; }
+.admin-latest-list, .admin-task-grid { display: grid; gap: 12px; }
+.admin-latest-item, .admin-task-grid div { border-radius: 16px; background: #f8fbff; border: 1px solid #e2eaf8; padding: 14px; }
+.admin-latest-item span { display: block; margin-top: 6px; color: #6d7b95; }
