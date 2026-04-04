@@ -1,0 +1,5 @@
+.team-list-grid { display: grid; gap: 14px; }
+.team-list-card { display: block; background: linear-gradient(180deg,#fff,#fafbff); border-radius: 20px; border: 1px solid #e2eaf8; padding: 18px; }
+.team-list-name { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+.team-list-course { color: #1d4ed8; font-weight: 700; margin-bottom: 6px; }
+.team-list-meta { color: #6d7b95; }

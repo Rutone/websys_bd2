@@ -1,0 +1,7 @@
+.course-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.course-card-link { background: linear-gradient(180deg,#fff,#f8fbff); border-radius: 20px; border: 1px solid #e2eaf8; padding: 18px; }
+.course-code { color: #2563eb; font-weight: 800; margin-bottom: 8px; }
+.course-card-link h3 { margin: 0 0 8px; }
+.course-card-link p { margin: 0 0 12px; color: #6d7b95; }
+.course-meta-row { display: flex; justify-content: space-between; color: #51617f; font-size: 14px; }
+@media (max-width: 768px) { .course-list-grid { grid-template-columns: 1fr; } }

@@ -1,0 +1,7 @@
+.student-profile-grid { align-items: start; }
+.student-profile-card { text-align: center; }
+.student-profile-avatar { width: 88px; height: 88px; border-radius: 50%; background: #f59e0b; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; margin-bottom: 12px; }
+.student-profile-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+.student-profile-stats div { background: #f7f9ff; border-radius: 16px; padding: 16px; }
+.student-profile-stats span { display: block; color: #72819b; font-size: 13px; margin-top: 6px; }
+.student-password-card { grid-column: 1 / -1; }

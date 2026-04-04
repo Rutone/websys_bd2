@@ -1,0 +1,6 @@
+.course-detail-code { color: #1d4ed8; font-weight: 800; margin-bottom: 12px; }
+.course-detail-text { color: #62718d; line-height: 1.7; }
+.course-detail-info { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 20px; }
+.course-detail-info div, .course-team-item { border-radius: 18px; background: #f8fbff; padding: 16px; border: 1px solid #e1e9f7; }
+.course-detail-info span, .course-team-item span { display: block; color: #6d7b95; font-size: 13px; margin-top: 6px; }
+.course-detail-team-list { display: grid; gap: 14px; }

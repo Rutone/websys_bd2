@@ -1,0 +1,14 @@
+.student-dashboard { display: grid; gap: 22px; }
+.student-main-grid { align-items: start; }
+.student-list-grid { display: grid; gap: 14px; }
+.student-mini-card {
+  display: block;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff, #f6f9ff);
+  border: 1px solid #e3eaf7;
+}
+.student-mini-code { color: #2563eb; font-weight: 800; margin-bottom: 6px; }
+.student-mini-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.student-mini-meta { color: #6b7892; font-size: 14px; }
+.student-code-box { font-size: 22px; }

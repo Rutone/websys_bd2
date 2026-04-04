@@ -1,0 +1,4 @@
+.exam-list-grid { display: grid; gap: 14px; }
+.exam-list-card { border-radius: 20px; border: 1px solid #e2eaf8; background: #fff; padding: 18px; }
+.exam-list-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.exam-list-top span, .exam-list-meta { color: #6d7b95; }

@@ -1,0 +1,12 @@
+.teacher-courses-grid { align-items: start; }
+.teacher-course-list, .selected-students-list { display: grid; gap: 12px; margin-top: 14px; }
+.teacher-course-item, .selected-student-item, .course-mini-box { padding: 14px; border-radius: 16px; background: #f8fbff; border: 1px solid #e2eaf8; }
+.teacher-course-item, .selected-student-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.teacher-course-main span, .selected-student-item span, .course-mini-box span { display: block; margin-top: 6px; color: #6d7b95; }
+.course-student-adder { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; }
+@media (max-width: 768px) { .teacher-course-item, .selected-student-item, .course-student-adder { grid-template-columns: 1fr; display: grid; } }
+.teacher-form-page { max-width: 1100px; }
+.teacher-link-btn { display: inline-flex; align-items: center; justify-content: center; }
+.teacher-course-item small { display: block; margin-top: 6px; color: #8895ad; }
+.teacher-course-student-box { display: grid; gap: 12px; }
+.compact-list { margin-top: 0; }

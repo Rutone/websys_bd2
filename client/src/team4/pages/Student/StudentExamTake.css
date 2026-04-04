@@ -1,0 +1,8 @@
+.exam-take-card { display: grid; gap: 16px; }
+.exam-take-meta { color: #6d7b95; }
+.exam-question-list { display: grid; gap: 14px; }
+.exam-question-box { border-radius: 18px; border: 1px solid #e1e9f7; padding: 16px; background: #fbfcff; }
+.exam-question-title { font-weight: 700; margin-bottom: 12px; }
+.exam-option-group { display: flex; gap: 18px; flex-wrap: wrap; }
+.exam-option-group--column { display: grid; gap: 10px; }
+.exam-option-group label { color: #43516e; }

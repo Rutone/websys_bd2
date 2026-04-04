@@ -1,0 +1,15 @@
+.teacher-shell { height: 100vh; display: grid; grid-template-columns: 320px 1fr; overflow: hidden; }
+.teacher-sidebar { background: #fff; border-right: 1px solid #e5ecf8; padding: 22px; overflow: hidden; }
+.teacher-brand { color: #0f8a83; font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 12px; margin-bottom: 30px; white-space: nowrap; }
+.teacher-brand-icon { width: 40px; height: 56px; border-radius: 16px; background: #0f8a83; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; flex: 0 0 auto; }
+.teacher-nav { display: grid; gap: 12px; }
+.teacher-link { padding: 15px 18px; border-radius: 18px; color: #62708b; font-weight: 700; }
+.teacher-link.active { background: #0b1f52; color: #fff; }
+.teacher-main { display: grid; grid-template-rows: auto 1fr; min-width: 0; overflow: hidden; }
+.teacher-header { background: #fff; border-bottom: 1px solid #e5ecf8; padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; }
+.teacher-header-title { font-size: 26px; font-weight: 800; }
+.teacher-header-subtitle { color: #657490; margin-top: 6px; }
+.teacher-user-box { display: flex; align-items: center; gap: 14px; }
+.teacher-avatar { width: 42px; height: 42px; border-radius: 50%; background: #0f8a83; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.teacher-scroll { overflow-y: auto; padding: 26px; background: #f7f9fd; }
+@media (max-width: 900px) { .teacher-shell { grid-template-columns: 1fr; } .teacher-sidebar { display:none; } }
