@@ -23,3 +23,10 @@
   .register-page { grid-template-columns: 1fr; }
   .register-title { font-size: 42px; }
 }
+.register-page {
+  --page-token: 1;
+}
+
+.register-card {
+  outline: 0 solid transparent;
+}
