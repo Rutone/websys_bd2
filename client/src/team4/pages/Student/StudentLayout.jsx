@@ -12,11 +12,11 @@ export default function StudentLayout() {
       <aside className="portal-sidebar">
         <div className="portal-brand student-brand"><span className="brand-mark">S</span><span>StudentPortal</span></div>
         <nav className="sidebar-nav">
-          <NavLink end to="/student" className="sidebar-link">Нүүр хуудас</NavLink>
-          <NavLink to="/student/profile" className="sidebar-link">Оюутан</NavLink>
-          <NavLink to="/student/courses" className="sidebar-link">Хичээл</NavLink>
-          <NavLink to="/student/teams" className="sidebar-link">Баг</NavLink>
-          <NavLink to="/student/exams" className="sidebar-link">Шалгалт</NavLink>
+          <NavLink end to="/team4/student" className="sidebar-link">Нүүр хуудас</NavLink>
+          <NavLink to="/team4/student/profile" className="sidebar-link">Оюутан</NavLink>
+          <NavLink to="/team4/student/courses" className="sidebar-link">Хичээл</NavLink>
+          <NavLink to="/team4/student/teams" className="sidebar-link">Баг</NavLink>
+          <NavLink to="/team4/student/exams" className="sidebar-link">Шалгалт</NavLink>
         </nav>
       </aside>
       <div className="portal-main">

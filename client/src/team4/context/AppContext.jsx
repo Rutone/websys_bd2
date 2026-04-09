@@ -11,6 +11,7 @@ const storageKeys = {
   exams: 'lms_exams',
   attempts: 'lms_attempts',
   settings: 'lms_settings',
+  pendingUsers: 'lms_pending_users',
 };
 
 const read = (key, fallback) => {
@@ -19,6 +20,23 @@ const read = (key, fallback) => {
   try { return JSON.parse(raw); } catch { return fallback; }
 };
 
+const seedUsers = [
+  {
+    id: 'seed_system_admin',
+    email: 'admin@must.edu.mn',
+    password: '123',
+    role: 'system-admin',
+    name: 'Системийн админ',
+    fatherName: 'A',
+    lastName: 'A',
+    school: '',
+    description: 'Системийн админ',
+    phone: '',
+    status: 'Идэвхтэй',
+    createdAt: '2026-04-01T09:00:00.000Z',
+  },
+];
+
 const defaultSettings = {
   schoolName: 'Монгол Улсын Их Сургууль',
   academicYear: '2024-2025',
@@ -26,18 +44,27 @@ const defaultSettings = {
   semesterStart: '2024-09-01',
   semesterEnd: '2024-12-31',
   emailNotification: true,
-  studentSelfRegister: false,
-  twoFactorAuth: true,
+  studentSelfRegister: true,
+  twoFactorAuth: false,
+};
+
+const roleLabels = {
+  'system-admin': 'Системийн админ',
+  'system-user': 'Системийн хэрэглэгч',
+  'school-admin': 'Сургуулийн админ',
+  teacher: 'Багш',
+  student: 'Оюутан',
 };
 
 export function AppProvider({ children }) {
-  const [users, setUsers] = useState(() => read(storageKeys.users, []));
+  const [users, setUsers] = useState(() => read(storageKeys.users, seedUsers));
   const [currentUser, setCurrentUser] = useState(() => read(storageKeys.currentUser, null));
   const [courses, setCourses] = useState(() => read(storageKeys.courses, []));
   const [teams, setTeams] = useState(() => read(storageKeys.teams, []));
   const [exams, setExams] = useState(() => read(storageKeys.exams, []));
   const [attempts, setAttempts] = useState(() => read(storageKeys.attempts, []));
   const [settings, setSettings] = useState(() => read(storageKeys.settings, defaultSettings));
+  const [pendingUsers, setPendingUsers] = useState(() => read(storageKeys.pendingUsers, []));
 
   useEffect(() => localStorage.setItem(storageKeys.users, JSON.stringify(users)), [users]);
   useEffect(() => localStorage.setItem(storageKeys.currentUser, JSON.stringify(currentUser)), [currentUser]);
@@ -46,32 +73,40 @@ export function AppProvider({ children }) {
   useEffect(() => localStorage.setItem(storageKeys.exams, JSON.stringify(exams)), [exams]);
   useEffect(() => localStorage.setItem(storageKeys.attempts, JSON.stringify(attempts)), [attempts]);
   useEffect(() => localStorage.setItem(storageKeys.settings, JSON.stringify(settings)), [settings]);
+  useEffect(() => localStorage.setItem(storageKeys.pendingUsers, JSON.stringify(pendingUsers)), [pendingUsers]);
 
   const registerUser = (payload) => {
-    const exists = users.some((user) => user.email.toLowerCase() === payload.email.toLowerCase());
-    if (exists) return { ok: false, message: 'И-мэйл бүртгэлтэй байна.' };
-    const role = payload.role || 'student';
-    const user = {
-      id: uid('user'),
-      name: payload.name,
-      phone: payload.phone || '',
-      email: payload.email,
-      password: payload.password,
-      role,
-      school: payload.school,
-      department: payload.department || '',
-      studentCode: role === 'student' ? payload.studentCode || `B${Date.now().toString().slice(-9)}` : '',
-      teacherCode: role === 'teacher' ? payload.teacherCode || `T${Date.now().toString().slice(-8)}` : '',
+    const email = payload.email?.trim();
+    if (!payload.name || !email || !payload.phone) {
+      return { ok: false, message: 'Нэр, Gmail, утсаа бүрэн бөглөнө үү.' };
+    }
+    const existsInUsers = users.some((user) => user.email.toLowerCase() === email.toLowerCase());
+    const existsInPending = pendingUsers.some((user) => user.email.toLowerCase() === email.toLowerCase());
+    if (existsInUsers || existsInPending) return { ok: false, message: 'Энэ и-мэйл системд бүртгэлтэй байна.' };
+
+    const pending = {
+      id: uid('pending'),
+      name: payload.name.trim(),
+      phone: payload.phone.trim(),
+      email,
+      school: '',
+      requestedRole: '',
+      status: 'Хүлээгдэж байна',
       createdAt: new Date().toISOString(),
-      status: 'Идэвхтэй',
     };
-    setUsers((prev) => [...prev, user]);
-    return { ok: true, user };
+    setPendingUsers((prev) => [...prev, pending]);
+    return { ok: true, user: pending };
   };
 
-  const loginUser = (email, password) => {
-    const found = users.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
-    if (!found) return { ok: false, message: 'И-мэйл эсвэл нууц үг буруу байна.' };
+  const loginUser = (identifier, password) => {
+    const key = identifier.trim().toLowerCase();
+    const found = users.find((item) => {
+      const emailMatch = item.email?.toLowerCase() === key;
+      const studentCodeMatch = item.studentCode?.toLowerCase() === key;
+      const teacherCodeMatch = item.teacherCode?.toLowerCase() === key;
+      return (emailMatch || studentCodeMatch || teacherCodeMatch) && item.password === password;
+    });
+    if (!found) return { ok: false, message: 'Нэвтрэх мэдээлэл буруу байна.' };
     setCurrentUser(found);
     return { ok: true, user: found };
   };
@@ -98,7 +133,77 @@ export function AppProvider({ children }) {
     if (currentUser?.id === id) setCurrentUser(null);
   };
 
-  const adminCreateUser = (payload) => registerUser(payload);
+  const assignSchoolAdminFromPending = ({ pendingId, password, school }) => {
+    const pending = pendingUsers.find((item) => item.id === pendingId);
+    if (!pending) return { ok: false, message: 'Хүлээгдэж буй бүртгэл олдсонгүй.' };
+    if (!password || !school) return { ok: false, message: 'Нууц үг болон сургууль шаардлагатай.' };
+    const duplicate = users.some((user) => user.email.toLowerCase() === pending.email.toLowerCase());
+    if (duplicate) return { ok: false, message: 'Энэ Gmail аль хэдийн эрхтэй болсон байна.' };
+
+    const user = {
+      id: uid('user'),
+      name: pending.name,
+      phone: pending.phone,
+      email: pending.email,
+      password,
+      role: 'school-admin',
+      school,
+      department: '',
+      studentCode: '',
+      teacherCode: '',
+      fatherName: '',
+      lastName: '',
+      description: roleLabels['school-admin'],
+      createdAt: new Date().toISOString(),
+      status: 'Идэвхтэй',
+      approvedBySystemAdmin: true,
+      assignedBy: currentUser?.email || '',
+    };
+
+    setUsers((prev) => [...prev, user]);
+    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+    return { ok: true, user, message: 'Сургуулийн админы эрх олголоо.' };
+  };
+
+  const assignPendingUser = ({ pendingId, role, password, code, school }) => {
+    const pending = pendingUsers.find((item) => item.id === pendingId);
+    if (!pending) return { ok: false, message: 'Хүлээгдэж буй бүртгэл олдсонгүй.' };
+    if (!password || !code || !school) return { ok: false, message: 'Нууц үг, код, сургууль шаардлагатай.' };
+    if (role === 'teacher' && users.some((user) => user.teacherCode?.toLowerCase() === code.toLowerCase())) {
+      return { ok: false, message: 'Энэ багшийн код давхардсан байна.' };
+    }
+    if (role === 'student' && users.some((user) => user.studentCode?.toLowerCase() === code.toLowerCase())) {
+      return { ok: false, message: 'Энэ оюутны код давхардсан байна.' };
+    }
+
+    const user = {
+      id: uid('user'),
+      name: pending.name,
+      phone: pending.phone,
+      email: pending.email,
+      password,
+      role,
+      school,
+      department: '',
+      studentCode: role === 'student' ? code : '',
+      teacherCode: role === 'teacher' ? code : '',
+      fatherName: '',
+      lastName: '',
+      description: roleLabels[role] || '',
+      createdAt: new Date().toISOString(),
+      status: 'Идэвхтэй',
+      approvedBySchoolAdmin: true,
+      assignedBy: currentUser?.email || '',
+    };
+
+    setUsers((prev) => [...prev, user]);
+    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+    return { ok: true, user, message: 'Эрх амжилттай олголоо.' };
+  };
+
+  const rejectPendingUser = (pendingId) => {
+    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+  };
 
   const findStudentByCode = (code) => {
     const normalized = code.trim().toLowerCase();
@@ -123,10 +228,66 @@ export function AppProvider({ children }) {
       teacherName: currentUser.name,
       school: currentUser.school,
       students: payload.students || [],
+      coTeacherIds: payload.coTeacherIds || [],
       createdAt: new Date().toISOString(),
     };
     setCourses((prev) => [...prev, course]);
     return course;
+  };
+
+
+
+  const createCourseForTeacher = (payload) => {
+    const teacher = users.find((user) => user.id === payload.teacherId && user.role === 'teacher' && user.school === currentUser?.school);
+    if (!teacher) return { ok: false, message: 'Багш олдсонгүй.' };
+    if (!payload.title || !payload.code) return { ok: false, message: 'Хичээлийн нэр болон код шаардлагатай.' };
+
+    const duplicate = courses.some((course) => course.teacherId === teacher.id && course.code?.toLowerCase() === payload.code.toLowerCase());
+    if (duplicate) return { ok: false, message: 'Энэ багш дээр ижил кодтой хичээл байна.' };
+
+    const course = {
+      id: uid('course'),
+      title: payload.title,
+      code: payload.code,
+      credits: Number(payload.credits) || 0,
+      description: payload.description || '',
+      day: payload.day || '',
+      time: payload.time || '',
+      classType: payload.classType || '',
+      classroom: payload.classroom || '',
+      lessonType: payload.lessonType || '',
+      examSchedule: payload.examSchedule || '',
+      examDescription: payload.examDescription || '',
+      teacherId: teacher.id,
+      teacherName: teacher.name,
+      school: teacher.school,
+      students: [],
+      coTeacherIds: [],
+      createdAt: new Date().toISOString(),
+      createdBySchoolAdmin: currentUser?.email || '',
+    };
+    setCourses((prev) => [...prev, course]);
+    return { ok: true, course, message: 'Багш дээр хичээл амжилттай нэмэгдлээ.' };
+  };
+
+  const addTeacherToCourse = (courseId, teacherId) => {
+    const found = users.find((user) => user.id === teacherId && user.role === 'teacher');
+    if (!found) return { ok: false, message: 'Багш олдсонгүй.' };
+    let message = 'Багш хичээлд нэмэгдлээ.';
+    setCourses((prev) => prev.map((course) => {
+      if (course.id !== courseId) return course;
+      if (course.teacherId !== currentUser?.id && !(course.coTeacherIds || []).includes(currentUser?.id)) return course;
+      if (course.school !== found.school) {
+        message = 'Өөр сургуулийн багш нэмэх боломжгүй.';
+        return course;
+      }
+      if (course.teacherId === teacherId || (course.coTeacherIds || []).includes(teacherId)) {
+        message = 'Энэ багш өмнө нь нэмэгдсэн байна.';
+        return course;
+      }
+      return { ...course, coTeacherIds: [...(course.coTeacherIds || []), teacherId] };
+    }));
+    return { ok: true, message };
   };
 
   const updateCourse = (courseId, patch) => {
@@ -273,14 +434,18 @@ export function AppProvider({ children }) {
   const studentTeams = useMemo(() => currentUser?.role === 'student' ? teams.filter((team) => team.members.includes(currentUser.id)) : [], [teams, currentUser]);
   const studentExams = useMemo(() => currentUser?.role === 'student' ? exams.filter((exam) => studentCourses.some((course) => course.id === exam.courseId)) : [], [exams, studentCourses, currentUser]);
   const teacherStudents = useMemo(() => currentUser?.role === 'teacher' ? users.filter((user) => user.role === 'student' && user.school === currentUser.school) : [], [users, currentUser]);
-  const teacherCourses = useMemo(() => currentUser?.role === 'teacher' ? courses.filter((course) => course.teacherId === currentUser.id) : [], [courses, currentUser]);
+  const teacherTeachers = useMemo(() => currentUser?.role === 'teacher' ? users.filter((user) => user.role === 'teacher' && user.school === currentUser.school) : [], [users, currentUser]);
+  const teacherCourses = useMemo(() => currentUser?.role === 'teacher' ? courses.filter((course) => course.teacherId === currentUser.id || (course.coTeacherIds || []).includes(currentUser.id)) : [], [courses, currentUser]);
   const teacherTeams = useMemo(() => currentUser?.role === 'teacher' ? teams.filter((team) => team.teacherId === currentUser.id) : [], [teams, currentUser]);
   const teacherExams = useMemo(() => currentUser?.role === 'teacher' ? exams.filter((exam) => exam.teacherId === currentUser.id) : [], [exams, currentUser]);
+  const schoolAdminUsers = useMemo(() => currentUser?.role === 'school-admin' ? users.filter((user) => user.school === currentUser.school && user.id !== currentUser.id) : [], [users, currentUser]);
+  const schoolAdminCourses = useMemo(() => currentUser?.role === 'school-admin' ? courses.filter((course) => course.school === currentUser.school) : [], [courses, currentUser]);
+  const schoolAdminPendingUsers = useMemo(() => currentUser?.role === 'school-admin' ? pendingUsers.filter((item) => item.email.toLowerCase() !== currentUser.email.toLowerCase()) : [], [pendingUsers, currentUser]);
 
   const reports = useMemo(() => {
     const students = users.filter((user) => user.role === 'student').length;
     const teachers = users.filter((user) => user.role === 'teacher').length;
-    const admins = users.filter((user) => user.role === 'admin').length;
+    const admins = users.filter((user) => ['system-admin', 'school-admin'].includes(user.role)).length;
     const schools = [...new Set(users.map((user) => user.school).filter(Boolean))].length;
     const perDay = [12, 18, 22, 19, 28, 25, 31, 35, 29, 38, 44, 37];
     const heatmap = Array.from({ length: 7 }, (_, row) => Array.from({ length: 24 }, (_, col) => ((row * 24 + col + attempts.length + courses.length) % 5)));
@@ -297,6 +462,7 @@ export function AppProvider({ children }) {
         teachers,
         admins,
         schools,
+        pending: pendingUsers.length,
         trend: perDay,
         distribution: [
           { label: 'Оюутан', value: students },
@@ -322,7 +488,7 @@ export function AppProvider({ children }) {
         scoreTrend: [48, 52, 61, 57, 68, 74, 79],
       },
     };
-  }, [users, courses, teams, exams, attempts]);
+  }, [users, courses, teams, exams, attempts, pendingUsers]);
 
   const value = {
     users,
@@ -332,19 +498,24 @@ export function AppProvider({ children }) {
     exams,
     attempts,
     settings,
+    pendingUsers,
     registerUser,
     loginUser,
     logout,
     updateUser,
     deleteUser,
     refreshCurrentUser,
-    adminCreateUser,
+    assignSchoolAdminFromPending,
+    assignPendingUser,
+    rejectPendingUser,
     findStudentByCode,
     createCourse,
+    createCourseForTeacher,
     updateCourse,
     deleteCourse,
     addStudentToCourseByCode,
     addStudentToCourse,
+    addTeacherToCourse,
     removeStudentFromCourse,
     createTeam,
     updateTeam,
@@ -359,9 +530,13 @@ export function AppProvider({ children }) {
     studentTeams,
     studentExams,
     teacherStudents,
+    teacherTeachers,
     teacherCourses,
     teacherTeams,
     teacherExams,
+    schoolAdminUsers,
+    schoolAdminPendingUsers,
+    schoolAdminCourses,
     reports,
   };
 

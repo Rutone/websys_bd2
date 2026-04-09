@@ -60,7 +60,7 @@ export default function TeacherExamForm() {
       createExam({ ...form, courseTitle: selectedCourse.title, questions: normalized });
       setMessage('Шалгалт амжилттай нэмэгдлээ.');
     }
-    setTimeout(() => navigate('/teacher/exams'), 700);
+    setTimeout(() => navigate('/team4/teacher/exams'), 700);
   };
 
   if (examId && !editingExam) {
@@ -73,7 +73,7 @@ export default function TeacherExamForm() {
         <div>
           <h2 className="card-title">{examId ? 'Шалгалт засах' : 'Шалгалт нэмэх'}</h2>
         </div>
-        <Link className="secondary-btn teacher-link-btn" to="/teacher/exams">Жагсаалт руу буцах</Link>
+        <Link className="secondary-btn teacher-link-btn" to="/team4/teacher/exams">Жагсаалт руу буцах</Link>
       </div>
       {message && <div className="success-box">{message}</div>}
       <form onSubmit={submit}>
@@ -103,7 +103,7 @@ export default function TeacherExamForm() {
             </div>
           ))}
         </div>
-        <div className="actions"><button type="button" className="secondary-btn" onClick={addQuestion}>Асуулт нэмэх</button><button className="primary-btn">{examId ? 'Шалгалт шинэчлэх' : 'Шалгалт хадгалах'}</button><button type="button" className="secondary-btn" onClick={() => navigate('/teacher/exams')}>Болих</button></div>
+        <div className="actions"><button type="button" className="secondary-btn" onClick={addQuestion}>Асуулт нэмэх</button><button className="primary-btn">{examId ? 'Шалгалт шинэчлэх' : 'Шалгалт хадгалах'}</button><button type="button" className="secondary-btn" onClick={() => navigate('/team4/teacher/exams')}>Болих</button></div>
       </form>
     </section>
   );

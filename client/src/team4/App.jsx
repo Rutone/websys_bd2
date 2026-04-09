@@ -25,21 +25,28 @@ import TeacherProfile from './pages/Teacher/TeacherProfile';
 import AdminLayout from './pages/Admin/AdminLayout';
 import AdminDashboard from './pages/Admin/AdminDashboard';
 import AdminUsers from './pages/Admin/AdminUsers';
-import AdminUserForm from './pages/Admin/AdminUserForm';
 import AdminReports from './pages/Admin/AdminReports';
 import AdminSettings from './pages/Admin/AdminSettings';
+import SchoolAdminLayout from './pages/SchoolAdmin/SchoolAdminLayout';
+import SchoolAdminDashboard from './pages/SchoolAdmin/SchoolAdminDashboard';
+import SchoolAdminApprovals from './pages/SchoolAdmin/SchoolAdminApprovals';
+import SchoolAdminUsers from './pages/SchoolAdmin/SchoolAdminUsers';
+import SchoolAdminCourses from './pages/SchoolAdmin/SchoolAdminCourses';
+import SystemUserHome from './pages/SystemUser/SystemUserHome';
+
+const BASE = '/team4';
 
 export default function App() {
   const { currentUser } = useApp();
-  const home = currentUser ? `/${currentUser.role}` : '/login';
+  const home = currentUser ? `${BASE}/${currentUser.role}` : `${BASE}/login`;
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={home} replace />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route index element={<Navigate to={home} replace />} />
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
 
-      <Route path="/student" element={<ProtectedRoute roles={['student']}><StudentLayout /></ProtectedRoute>}>
+      <Route path="student" element={<ProtectedRoute roles={['student']}><StudentLayout /></ProtectedRoute>}>
         <Route index element={<StudentDashboard />} />
         <Route path="profile" element={<StudentProfile />} />
         <Route path="courses" element={<StudentCourses />} />
@@ -51,7 +58,7 @@ export default function App() {
         <Route path="exams/:examId/result" element={<StudentExamResult />} />
       </Route>
 
-      <Route path="/teacher" element={<ProtectedRoute roles={['teacher']}><TeacherLayout /></ProtectedRoute>}>
+      <Route path="teacher" element={<ProtectedRoute roles={['teacher']}><TeacherLayout /></ProtectedRoute>}>
         <Route index element={<TeacherDashboard />} />
         <Route path="students" element={<TeacherStudents />} />
         <Route path="courses" element={<TeacherCourses />} />
@@ -64,14 +71,21 @@ export default function App() {
         <Route path="profile" element={<TeacherProfile />} />
       </Route>
 
-      <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminLayout /></ProtectedRoute>}>
+      <Route path="system-admin" element={<ProtectedRoute roles={['system-admin']}><AdminLayout /></ProtectedRoute>}>
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
-        <Route path="users/new" element={<AdminUserForm mode="create" />} />
-        <Route path="users/:userId/edit" element={<AdminUserForm mode="edit" />} />
         <Route path="reports" element={<AdminReports />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
+
+      <Route path="school-admin" element={<ProtectedRoute roles={['school-admin']}><SchoolAdminLayout /></ProtectedRoute>}>
+        <Route index element={<SchoolAdminDashboard />} />
+        <Route path="approvals" element={<SchoolAdminApprovals />} />
+        <Route path="users" element={<SchoolAdminUsers />} />
+        <Route path="courses" element={<SchoolAdminCourses />} />
+      </Route>
+
+      <Route path="system-user" element={<ProtectedRoute roles={['system-user']}><SystemUserHome /></ProtectedRoute>} />
 
       <Route path="*" element={<Navigate to={home} replace />} />
     </Routes>

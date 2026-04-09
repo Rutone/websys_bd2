@@ -17,10 +17,10 @@ export default function StudentDashboard() {
       </div>
       <div className="grid-2 student-main-grid">
         <section className="card">
-          <div className="split-header"><h2 className="card-title">Миний хичээлүүд</h2><Link to="/student/courses" className="badge badge-blue">Бүгд</Link></div>
+          <div className="split-header"><h2 className="card-title">Миний хичээлүүд</h2><Link to="/team4/student/courses" className="badge badge-blue">Бүгд</Link></div>
           <div className="student-list-grid">
             {studentCourses.length ? studentCourses.map((course) => (
-              <Link key={course.id} to={`/student/courses/${course.id}`} className="student-mini-card">
+              <Link key={course.id} to={`/team4/student/courses/${course.id}`} className="student-mini-card">
                 <div className="student-mini-code">{course.code}</div>
                 <div className="student-mini-title">{course.title}</div>
                 <div className="student-mini-meta">{course.teacherName} • {course.credits} кредит</div>
@@ -29,10 +29,10 @@ export default function StudentDashboard() {
           </div>
         </section>
         <section className="card">
-          <div className="split-header"><h2 className="card-title">Миний багууд</h2><Link to="/student/teams" className="badge badge-purple">Бүгд</Link></div>
+          <div className="split-header"><h2 className="card-title">Миний багууд</h2><Link to="/team4/student/teams" className="badge badge-purple">Бүгд</Link></div>
           <div className="student-list-grid">
             {studentTeams.length ? studentTeams.map((team) => (
-              <Link key={team.id} to={`/student/teams/${team.id}`} className="student-mini-card">
+              <Link key={team.id} to={`/team4/student/teams/${team.id}`} className="student-mini-card">
                 <div className="student-mini-code">{team.name}</div>
                 <div className="student-mini-title">{team.courseTitle}</div>
                 <div className="student-mini-meta">{team.members.length} гишүүн • Ирц {team.attendance}%</div>
