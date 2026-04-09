@@ -23,3 +23,6 @@
   .register-page { grid-template-columns: 1fr; }
   .register-title { font-size: 42px; }
 }
+.register-page .auth-panel--form {
+  color: #172033;
+}
