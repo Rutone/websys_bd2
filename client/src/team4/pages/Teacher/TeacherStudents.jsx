@@ -3,20 +3,22 @@ import { useApp } from '../../context/AppContext';
 import './TeacherStudents.css';
 
 export default function TeacherStudents() {
-  const { teacherStudents, teacherCourses, addStudentToCourse, removeStudentFromCourse } = useApp();
+  const { teacherStudents, teacherTeachers, teacherCourses, addStudentToCourse, addTeacherToCourse, removeStudentFromCourse } = useApp();
   const [query, setQuery] = useState('');
   const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [userType, setUserType] = useState('student');
   const [message, setMessage] = useState('');
 
   const filtered = useMemo(() => {
+    const source = userType === 'teacher' ? teacherTeachers : teacherStudents;
     const q = query.trim().toLowerCase();
-    if (!q) return teacherStudents;
-    return teacherStudents.filter((student) =>
-      (student.name || '').toLowerCase().includes(q) ||
-      (student.studentCode || '').toLowerCase().includes(q) ||
-      (student.email || '').toLowerCase().includes(q)
+    if (!q) return source;
+    return source.filter((item) =>
+      (item.name || '').toLowerCase().includes(q) ||
+      (item.studentCode || item.teacherCode || '').toLowerCase().includes(q) ||
+      (item.email || '').toLowerCase().includes(q)
     );
-  }, [teacherStudents, query]);
+  }, [teacherStudents, teacherTeachers, query, userType]);
 
   const courseCountByStudent = useMemo(() => {
     const map = {};
@@ -30,12 +32,14 @@ export default function TeacherStudents() {
 
   const selectedCourse = teacherCourses.find((course) => course.id === selectedCourseId);
 
-  const handleAssign = (studentId) => {
+  const handleAssign = (userId) => {
     if (!selectedCourseId) {
       setMessage('Эхлээд хичээлээ сонгоно уу.');
       return;
     }
-    const result = addStudentToCourse(selectedCourseId, studentId);
+    const result = userType === 'teacher'
+      ? addTeacherToCourse(selectedCourseId, userId)
+      : addStudentToCourse(selectedCourseId, userId);
     setMessage(result.message);
   };
 
@@ -49,9 +53,9 @@ export default function TeacherStudents() {
       <section className="card">
         <div className="split-header">
           <div>
-            <h2 className="card-title">Оюутанг хичээлд нэмэх</h2>
+            <h2 className="card-title">Хичээлд хэрэглэгч нэмэх</h2>
           </div>
-          <span className="badge badge-blue">{teacherStudents.length}</span>
+          <span className="badge badge-blue">{teacherCourses.length}</span>
         </div>
         {message && <div className="success-box">{message}</div>}
         <div className="form-row">
@@ -68,30 +72,45 @@ export default function TeacherStudents() {
           </div>
         ) : null}
         <div className="form-row">
+          <label className="label">Нэмэх төрөл</label>
+          <select className="select" value={userType} onChange={(e) => setUserType(e.target.value)}>
+            <option value="student">Оюутан</option>
+            <option value="teacher">Багш</option>
+          </select>
+        </div>
+        <div className="form-row">
           <label className="label">Хайх</label>
           <input
             className="input"
-            placeholder="Оюутны код, нэр, и-мэйл"
+            placeholder={userType === 'teacher' ? 'Багшийн код, нэр, и-мэйл' : 'Оюутны код, нэр, и-мэйл'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <div className="teacher-student-search-list">
-          {filtered.length ? filtered.map((student) => {
-            const joined = selectedCourse ? selectedCourse.students.includes(student.id) : false;
+          {filtered.length ? filtered.map((item) => {
+            const joined = selectedCourse ? (userType === 'teacher'
+              ? selectedCourse.teacherId === item.id || (selectedCourse.coTeacherIds || []).includes(item.id)
+              : selectedCourse.students.includes(item.id)) : false;
             return (
-              <div className="teacher-student-search-item" key={student.id}>
-                <strong>{student.name}</strong>
-                <span>{student.studentCode || '-'} • {student.email}</span>
-                <small>{student.department || 'Салбар оруулаагүй'} • {courseCountByStudent[student.id] || 0} хичээлд нэмэгдсэн</small>
+              <div className="teacher-student-search-item" key={item.id}>
+                <strong>{item.name}</strong>
+                <span>{item.studentCode || item.teacherCode || '-'} • {item.email}</span>
+                <small>
+                  {item.department || 'Салбар оруулаагүй'} • {userType === 'teacher' ? 'Багш' : `${courseCountByStudent[item.id] || 0} хичээлд нэмэгдсэн`}
+                </small>
                 <div className="actions">
-                  {joined
-                    ? <button type="button" className="danger-btn" onClick={() => handleRemove(selectedCourse.id, student.id)}>Хичээлээс хасах</button>
-                    : <button type="button" className="secondary-btn" onClick={() => handleAssign(student.id)}>Хичээлд нэмэх</button>}
+                  {userType === 'student' && joined ? (
+                    <button type="button" className="danger-btn" onClick={() => handleRemove(selectedCourse.id, item.id)}>Хичээлээс хасах</button>
+                  ) : joined ? (
+                    <span className="badge badge-blue">Хичээлд байна</span>
+                  ) : (
+                    <button type="button" className="secondary-btn" onClick={() => handleAssign(item.id)}>{userType === 'teacher' ? 'Багш нэмэх' : 'Хичээлд нэмэх'}</button>
+                  )}
                 </div>
               </div>
             );
-          }) : <div className="empty-box">Тохирох оюутан олдсонгүй.</div>}
+          }) : <div className="empty-box">Тохирох хэрэглэгч олдсонгүй.</div>}
         </div>
       </section>
 
@@ -103,11 +122,22 @@ export default function TeacherStudents() {
         <div className="teacher-course-student-list">
           {teacherCourses.length ? teacherCourses.map((course) => {
             const members = teacherStudents.filter((student) => course.students.includes(student.id));
+            const teacherMembers = teacherTeachers.filter((teacher) => course.teacherId === teacher.id || (course.coTeacherIds || []).includes(teacher.id));
             return (
               <div className="teacher-course-student-item" key={course.id}>
                 <div className="teacher-course-student-header">
                   <strong>{course.code} • {course.title}</strong>
                   <span>{members.length} оюутан бүртгэлтэй</span>
+                </div>
+
+                <div className="teacher-course-members" style={{ marginBottom: 12 }}>
+                  <div className="teacher-course-tags">
+                    {teacherMembers.map((teacher) => (
+                      <div className="teacher-course-tag" key={teacher.id}>
+                        <span>{teacher.teacherCode || teacher.name}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {members.length ? (

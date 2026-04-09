@@ -9,7 +9,7 @@ export default function StudentCourses() {
       <div className="split-header"><h2 className="card-title">Хичээлийн жагсаалт</h2><span className="badge badge-blue">{studentCourses.length} хичээл</span></div>
       <div className="course-list-grid">
         {studentCourses.length ? studentCourses.map((course) => (
-          <Link to={`/student/courses/${course.id}`} key={course.id} className="course-card-link">
+          <Link to={`/team4/student/courses/${course.id}`} key={course.id} className="course-card-link">
             <div className="course-code">{course.code}</div>
             <h3>{course.title}</h3>
             <p>{course.description || 'Тайлбар оруулаагүй'}</p>

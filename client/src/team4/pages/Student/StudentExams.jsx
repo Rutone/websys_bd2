@@ -15,7 +15,7 @@ export default function StudentExams() {
               <div className="exam-list-top"><strong>{exam.title}</strong><span>{exam.courseTitle}</span></div>
               <div className="exam-list-meta">{exam.questions.length} асуулт • {exam.duration} мин</div>
               <div className="actions">
-                {!attempt ? <Link className="primary-btn" to={`/student/exams/${exam.id}/take`}>Шалгалт өгөх</Link> : <Link className="secondary-btn" to={`/student/exams/${exam.id}/result`}>Үр дүн харах</Link>}
+                {!attempt ? <Link className="primary-btn" to={`/team4/student/exams/${exam.id}/take`}>Шалгалт өгөх</Link> : <Link className="secondary-btn" to={`/team4/student/exams/${exam.id}/result`}>Үр дүн харах</Link>}
               </div>
             </div>
           );

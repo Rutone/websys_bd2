@@ -12,7 +12,7 @@ export default function TeacherExams() {
           <div>
             <h2 className="card-title">Шалгалтын жагсаалт</h2>
           </div>
-          <Link className="primary-btn teacher-link-btn" to="/teacher/exams/new">Шалгалт нэмэх</Link>
+          <Link className="primary-btn teacher-link-btn" to="/team4/teacher/exams/new">Шалгалт нэмэх</Link>
         </div>
         <div className="teacher-exam-list">
           {teacherExams.length ? teacherExams.map((exam) => (
@@ -22,7 +22,7 @@ export default function TeacherExams() {
                 <span>{exam.courseTitle} • {exam.questions.length} асуулт • {exam.duration} мин</span>
               </div>
               <div className="actions">
-                <Link to={`/teacher/exams/${exam.id}/edit`} className="secondary-btn teacher-link-btn">Засах</Link>
+                <Link to={`/team4/teacher/exams/${exam.id}/edit`} className="secondary-btn teacher-link-btn">Засах</Link>
                 <button type="button" className="danger-btn" onClick={() => deleteExam(exam.id)}>Устгах</button>
               </div>
             </div>

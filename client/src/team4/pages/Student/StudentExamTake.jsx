@@ -16,7 +16,7 @@ export default function StudentExamTake() {
   const submit = (event) => {
     event.preventDefault();
     submitExam(exam.id, answers);
-    navigate(`/student/exams/${exam.id}/result`);
+    navigate(`/team4/student/exams/${exam.id}/result`);
   };
 
   return (

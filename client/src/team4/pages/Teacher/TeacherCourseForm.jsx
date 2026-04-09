@@ -48,7 +48,7 @@ export default function TeacherCourseForm() {
       setMessage('Хичээл амжилттай нэмэгдлээ.');
       setForm(initialForm);
     }
-    setTimeout(() => navigate('/teacher/courses'), 700);
+    setTimeout(() => navigate('/team4/teacher/courses'), 700);
   };
 
   if (courseId && !editingCourse) {
@@ -61,7 +61,7 @@ export default function TeacherCourseForm() {
         <div>
           <h2 className="card-title">{courseId ? 'Хичээл засах' : 'Хичээл нэмэх'}</h2>
         </div>
-        <Link className="secondary-btn teacher-link-btn" to="/teacher/courses">Жагсаалт руу буцах</Link>
+        <Link className="secondary-btn teacher-link-btn" to="/team4/teacher/courses">Жагсаалт руу буцах</Link>
       </div>
       {message && <div className="success-box">{message}</div>}
       <form onSubmit={submit}>
@@ -86,7 +86,7 @@ export default function TeacherCourseForm() {
         <div className="form-row"><label className="label">Шалгалтын тайлбар</label><textarea className="textarea" value={form.examDescription} onChange={(e) => setForm({ ...form, examDescription: e.target.value })} placeholder="Шалгалтын дэлгэрэнгүй" /></div>
         <div className="actions">
           <button className="primary-btn">{courseId ? 'Хичээл шинэчлэх' : 'Хичээл хадгалах'}</button>
-          <button type="button" className="secondary-btn" onClick={() => navigate('/teacher/courses')}>Болих</button>
+          <button type="button" className="secondary-btn" onClick={() => navigate('/team4/teacher/courses')}>Болих</button>
         </div>
       </form>
     </section>

@@ -9,7 +9,7 @@ export default function StudentTeams() {
       <div className="split-header"><h2 className="card-title">Миний багууд</h2><span className="badge badge-purple">{studentTeams.length} баг</span></div>
       <div className="team-list-grid">
         {studentTeams.length ? studentTeams.map((team) => (
-          <Link key={team.id} to={`/student/teams/${team.id}`} className="team-list-card">
+          <Link key={team.id} to={`/team4/student/teams/${team.id}`} className="team-list-card">
             <div className="team-list-name">{team.name}</div>
             <div className="team-list-course">{team.courseTitle}</div>
             <div className="team-list-meta">{team.members.length} гишүүн • Дундаж ирц {team.attendance}%</div>

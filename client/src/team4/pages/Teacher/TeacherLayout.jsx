@@ -10,12 +10,12 @@ export default function TeacherLayout() {
       <aside className="teacher-sidebar">
         <div className="teacher-brand"><span className="teacher-brand-icon">T</span><span>TeacherPortal</span></div>
         <nav className="teacher-nav">
-          <NavLink end to="/teacher" className="teacher-link">Хяналтын самбар</NavLink>
-          <NavLink to="/teacher/students" className="teacher-link">Оюутан</NavLink>
-          <NavLink to="/teacher/courses" className="teacher-link">Хичээл</NavLink>
-          <NavLink to="/teacher/teams" className="teacher-link">Баг</NavLink>
-          <NavLink to="/teacher/exams" className="teacher-link">Шалгалт</NavLink>
-          <NavLink to="/teacher/profile" className="teacher-link">Профайл</NavLink>
+          <NavLink end to="/team4/teacher" className="teacher-link">Хяналтын самбар</NavLink>
+          <NavLink to="/team4/teacher/students" className="teacher-link">Оюутан</NavLink>
+          <NavLink to="/team4/teacher/courses" className="teacher-link">Хичээл</NavLink>
+          <NavLink to="/team4/teacher/teams" className="teacher-link">Баг</NavLink>
+          <NavLink to="/team4/teacher/exams" className="teacher-link">Шалгалт</NavLink>
+          <NavLink to="/team4/teacher/profile" className="teacher-link">Профайл</NavLink>
         </nav>
       </aside>
       <div className="teacher-main">
