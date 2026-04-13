@@ -21,14 +21,14 @@ export default function LoginPage() {
     }
 
     const rolePath = {
-      'system-admin': '/team4/system-admin',
-      'school-admin': '/team4/school-admin',
-      teacher: '/team4/teacher',
-      student: '/team4/student',
-      'system-user': '/team4/system-user',
+      'system-admin': '/system-admin',
+      'school-admin': '/school-admin',
+      teacher: '/teacher',
+      student: '/student',
+      'system-user': '/system-user',
     };
 
-    navigate(rolePath[result.user.role] || '/team4');
+    navigate(`/team4${rolePath[result.user.role] || '/system-user'}`);
   };
 
   return (
@@ -36,23 +36,18 @@ export default function LoginPage() {
       <div className="auth-panel auth-panel--form">
         <div className="auth-badge">Сургуулийн хэрэглэгчийн систем</div>
         <h1 className="auth-title">Нэвтрэх</h1>
-        <p className="auth-subtitle">
-          Системийн админ анхнаасаа бүртгэлтэй байна. Сургуулийн админ Gmail + нууц
-          үгээр, багш оюутан код + нууц үгээр эрхээ тодорхойлуулсны дараа нэвтэрнэ.
-        </p>
+       
 
         <form onSubmit={handleSubmit} className="auth-form card">
           {error && <div className="auth-error">{error}</div>}
 
           <div className="form-row">
-            <label className="label">Gmail эсвэл код</label>
+            <label className="label">Gmail</label>
             <input
               className="input"
               value={form.identifier}
-              onChange={(e) =>
-                setForm({ ...form, identifier: e.target.value })
-              }
-              placeholder="example@edu.mn / T1001 / S1001"
+              onChange={(e) => setForm({ ...form, identifier: e.target.value })}
+              placeholder="example@gmail.com "
             />
           </div>
 
@@ -62,9 +57,7 @@ export default function LoginPage() {
               className="input"
               type="password"
               value={form.password}
-              onChange={(e) =>
-                setForm({ ...form, password: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
               placeholder="••••••••"
             />
           </div>
