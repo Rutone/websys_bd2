@@ -52,11 +52,13 @@ const defaultSettings = {
 
 const roleLabels = {
   'system-admin': 'Системийн админ',
-  'system-user': 'Системийн хэрэглэгч',
+  'system-user': 'Шинэ хэрэглэгч',
   'school-admin': 'Сургуулийн админ',
   teacher: 'Багш',
   student: 'Оюутан',
 };
+
+const DEFAULT_SCHOOLS = ['ШУТИС', 'МУИС', 'СЭЗИС', 'ХААИС', 'МУБИС'];
 
 export function AppProvider({ children }) {
   const [users, setUsers] = useState(() => {
@@ -88,7 +90,7 @@ export function AppProvider({ children }) {
   const [settings, setSettings] = useState(() =>
     read(storageKeys.settings, defaultSettings)
   );
-  const [pendingUsers, setPendingUsers] = useState(() =>
+  const [roleRequests, setRoleRequests] = useState(() =>
     read(storageKeys.pendingUsers, [])
   );
 
@@ -125,40 +127,72 @@ export function AppProvider({ children }) {
   }, [settings]);
 
   useEffect(() => {
-    localStorage.setItem(storageKeys.pendingUsers, JSON.stringify(pendingUsers));
-  }, [pendingUsers]);
+    localStorage.setItem(storageKeys.pendingUsers, JSON.stringify(roleRequests));
+  }, [roleRequests]);
+
+  const availableSchools = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...DEFAULT_SCHOOLS,
+          ...users.map((user) => user.school).filter(Boolean),
+          ...roleRequests.map((request) => request.school).filter(Boolean),
+        ])
+      ),
+    [users, roleRequests]
+  );
 
   const registerUser = (payload) => {
-    const email = payload.email?.trim();
+    const name = payload.name?.trim();
+    const email = payload.email?.trim().toLowerCase();
+    const phone = payload.phone?.trim();
+    const password = payload.password?.trim();
 
-    if (!payload.name || !email || !payload.phone) {
-      return { ok: false, message: 'Нэр, Gmail, утсаа бүрэн бөглөнө үү.' };
+
+    if (!name || !email || !phone || !password) {
+      return {
+        ok: false,
+        message: 'Нэр, Gmail, утас, нууц үг, кодоо бүрэн бөглөнө үү.',
+      };
     }
 
-    const existsInUsers = users.some(
-      (user) => user.email?.toLowerCase() === email.toLowerCase()
-    );
-    const existsInPending = pendingUsers.some(
-      (user) => user.email?.toLowerCase() === email.toLowerCase()
+    const duplicateEmail = users.some(
+      (user) => user.email?.toLowerCase() === email
     );
 
-    if (existsInUsers || existsInPending) {
-      return { ok: false, message: 'Энэ и-мэйл системд бүртгэлтэй байна.' };
+  
+
+    if (duplicateCode) {
+      return { ok: false, message: 'Энэ код аль хэдийн ашиглагдсан байна.' };
     }
 
-    const pending = {
-      id: uid('pending'),
-      name: payload.name.trim(),
-      phone: payload.phone.trim(),
+    const newUser = {
+      id: uid('user'),
+      name,
+      phone,
       email,
+      password,
+      role: 'system-user',
       school: '',
-      requestedRole: '',
-      status: 'Хүлээгдэж байна',
+      department: '',
+      studentCode: '',
+      teacherCode: '',
+      fatherName: '',
+      lastName: '',
+      description: roleLabels['system-user'],
       createdAt: new Date().toISOString(),
+      status: 'Идэвхтэй',
+      requestStatus: 'Хүсэлт илгээгээгүй',
     };
 
-    setPendingUsers((prev) => [...prev, pending]);
-    return { ok: true, user: pending };
+    setUsers((prev) => [...prev, newUser]);
+    setCurrentUser(newUser);
+
+    return {
+      ok: true,
+      user: newUser,
+      message: 'Бүртгэл амжилттай. Та одоо шууд нэвтэрсэн байна.',
+    };
   };
 
   const loginUser = (identifier, password) => {
@@ -169,7 +203,10 @@ export function AppProvider({ children }) {
       const studentCodeMatch = item.studentCode?.toLowerCase() === key;
       const teacherCodeMatch = item.teacherCode?.toLowerCase() === key;
 
-      return (emailMatch || studentCodeMatch || teacherCodeMatch) && item.password === password;
+    
+        return emailMatch && item.password === password;
+      
+    
     });
 
     if (!found) {
@@ -187,17 +224,16 @@ export function AppProvider({ children }) {
   };
 
   const updateUser = (id, patch) => {
-    let updatedUser = null;
+    const existing = users.find((user) => user.id === id);
+    if (!existing) return null;
+
+    const updatedUser = { ...existing, ...patch };
 
     setUsers((prev) =>
-      prev.map((user) => {
-        if (user.id !== id) return user;
-        updatedUser = { ...user, ...patch };
-        return updatedUser;
-      })
+      prev.map((user) => (user.id === id ? updatedUser : user))
     );
 
-    if (currentUser?.id === id && updatedUser) {
+    if (currentUser?.id === id) {
       setCurrentUser(updatedUser);
     }
 
@@ -206,6 +242,11 @@ export function AppProvider({ children }) {
 
   const deleteUser = (id) => {
     setUsers((prev) => prev.filter((user) => user.id !== id));
+    setRoleRequests((prev) =>
+      prev.filter(
+        (request) => request.requesterId !== id && request.assignedUserId !== id
+      )
+    );
     setCourses((prev) =>
       prev.map((course) => ({
         ...course,
@@ -227,108 +268,248 @@ export function AppProvider({ children }) {
     }
   };
 
-  const assignSchoolAdminFromPending = ({ pendingId, password, school }) => {
-    const pending = pendingUsers.find((item) => item.id === pendingId);
-
-    if (!pending) {
-      return { ok: false, message: 'Хүлээгдэж буй бүртгэл олдсонгүй.' };
+  const submitRoleRequest = ({ targetRole, school }) => {
+    if (!currentUser) {
+      return { ok: false, message: 'Эхлээд нэвтэрнэ үү.' };
     }
 
-    if (!password || !school) {
-      return { ok: false, message: 'Нууц үг болон сургууль шаардлагатай.' };
+    if (!['school-admin', 'teacher', 'student'].includes(targetRole)) {
+      return { ok: false, message: 'Хүссэн эрх буруу байна.' };
     }
 
-    const duplicate = users.some(
-      (user) => user.email?.toLowerCase() === pending.email.toLowerCase()
+    if (currentUser.role !== 'system-user') {
+      return {
+        ok: false,
+        message: 'Зөвхөн шинэ хэрэглэгч хүсэлт илгээх боломжтой.',
+      };
+    }
+
+    if (!school) {
+      return { ok: false, message: 'Сургуулиа сонгоно уу.' };
+    }
+
+    const hasPending = roleRequests.some(
+      (request) =>
+        request.requesterId === currentUser.id &&
+        request.status === 'pending' &&
+        request.targetRole === targetRole
     );
 
-    if (duplicate) {
-      return { ok: false, message: 'Энэ Gmail аль хэдийн эрхтэй болсон байна.' };
+    if (hasPending) {
+      return {
+        ok: false,
+        message: 'Ижил төрлийн хүсэлт аль хэдийн илгээгдсэн байна.',
+      };
     }
 
-    const user = {
-      id: uid('user'),
-      name: pending.name,
-      phone: pending.phone,
-      email: pending.email,
-      password,
-      role: 'school-admin',
+    const request = {
+      id: uid('request'),
+      requesterId: currentUser.id,
+      name: currentUser.name,
+      email: currentUser.email,
+      phone: currentUser.phone,
+      userCode: currentUser.userCode || '',
+      currentRole: currentUser.role,
+      targetRole,
       school,
-      department: '',
-      studentCode: '',
-      teacherCode: '',
-      fatherName: '',
-      lastName: '',
-      description: roleLabels['school-admin'],
+      targetAdmin:
+        targetRole === 'school-admin' ? 'system-admin' : 'school-admin',
+      status: 'pending',
       createdAt: new Date().toISOString(),
-      status: 'Идэвхтэй',
-      approvedBySystemAdmin: true,
-      assignedBy: currentUser?.email || '',
     };
 
-    setUsers((prev) => [...prev, user]);
-    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+    setRoleRequests((prev) => [request, ...prev]);
 
-    return { ok: true, user, message: 'Сургуулийн админы эрх олголоо.' };
+    const updatedUser = updateUser(currentUser.id, {
+      school,
+      requestStatus: 'Хүсэлт илгээсэн',
+      requestedRole: targetRole,
+    });
+
+    return {
+      ok: true,
+      request,
+      user: updatedUser,
+      message:
+        targetRole === 'school-admin'
+          ? 'Системийн админ руу сургуулийн админы хүсэлт илгээгдлээ.'
+          : 'Сургуулийн админ руу эрхийн хүсэлт илгээгдлээ.',
+    };
   };
 
-  const assignPendingUser = ({ pendingId, role, password, code, school }) => {
-    const pending = pendingUsers.find((item) => item.id === pendingId);
+  const cancelRoleRequest = (requestId) => {
+    const request = roleRequests.find((item) => item.id === requestId);
 
-    if (!pending) {
-      return { ok: false, message: 'Хүлээгдэж буй бүртгэл олдсонгүй.' };
+    if (!request || request.requesterId !== currentUser?.id) {
+      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
     }
 
-    if (!password || !code || !school) {
-      return { ok: false, message: 'Нууц үг, код, сургууль шаардлагатай.' };
-    }
-
-    if (
-      role === 'teacher' &&
-      users.some(
-        (user) => user.teacherCode?.toLowerCase() === code.toLowerCase()
+    setRoleRequests((prev) =>
+      prev.map((item) =>
+        item.id === requestId
+          ? {
+              ...item,
+              status: 'cancelled',
+              cancelledAt: new Date().toISOString(),
+            }
+          : item
       )
-    ) {
-      return { ok: false, message: 'Энэ багшийн код давхардсан байна.' };
-    }
+    );
 
-    if (
-      role === 'student' &&
-      users.some(
-        (user) => user.studentCode?.toLowerCase() === code.toLowerCase()
+    updateUser(currentUser.id, {
+      requestStatus: 'Хүсэлт цуцалсан',
+    });
+
+    return { ok: true, message: 'Хүсэлт цуцлагдлаа.' };
+  };
+
+  const resolveRequestStatus = (requestId, status) => {
+    setRoleRequests((prev) =>
+      prev.map((item) =>
+        item.id === requestId
+          ? {
+              ...item,
+              status,
+              resolvedAt: new Date().toISOString(),
+              resolvedBy: currentUser?.email || '',
+            }
+          : item
       )
-    ) {
-      return { ok: false, message: 'Энэ оюутны код давхардсан байна.' };
+    );
+  };
+
+  const applyRoleToUser = ({ userId, role, school, requestId, note }) => {
+    const foundUser = users.find((user) => user.id === userId);
+
+    if (!foundUser) {
+      return { ok: false, message: 'Хэрэглэгч олдсонгүй.' };
     }
 
-    const user = {
-      id: uid('user'),
-      name: pending.name,
-      phone: pending.phone,
-      email: pending.email,
-      password,
+    if (!school) {
+      return { ok: false, message: 'Сургууль сонгоно уу.' };
+    }
+
+    if (role === 'school-admin' && foundUser.role === 'school-admin') {
+      return {
+        ok: false,
+        message: 'Энэ хэрэглэгч аль хэдийн сургуулийн админ байна.',
+      };
+    }
+
+    if (role === 'teacher' && foundUser.role === 'teacher') {
+      return { ok: false, message: 'Энэ хэрэглэгч аль хэдийн багш байна.' };
+    }
+
+    if (role === 'student' && foundUser.role === 'student') {
+      return { ok: false, message: 'Энэ хэрэглэгч аль хэдийн оюутан байна.' };
+    }
+
+    const nextPatch = {
       role,
       school,
-      department: '',
-      studentCode: role === 'student' ? code : '',
-      teacherCode: role === 'teacher' ? code : '',
-      fatherName: '',
-      lastName: '',
       description: roleLabels[role] || '',
-      createdAt: new Date().toISOString(),
-      status: 'Идэвхтэй',
-      approvedBySchoolAdmin: true,
+      requestStatus: 'Зөвшөөрөгдсөн',
+      requestedRole: '',
+      approvedAt: new Date().toISOString(),
       assignedBy: currentUser?.email || '',
+      approvalNote: note || '',
     };
 
-    setUsers((prev) => [...prev, user]);
-    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+    if (role === 'teacher') {
+      nextPatch.teacherCode = foundUser.userCode || foundUser.teacherCode || '';
+      nextPatch.studentCode = '';
+    }
 
-    return { ok: true, user, message: 'Эрх амжилттай олголоо.' };
+    if (role === 'student') {
+      nextPatch.studentCode = foundUser.userCode || foundUser.studentCode || '';
+      nextPatch.teacherCode = '';
+    }
+
+    if (role === 'school-admin') {
+      nextPatch.teacherCode = '';
+      nextPatch.studentCode = '';
+    }
+
+    const updatedUser = updateUser(userId, nextPatch);
+
+    if (requestId) {
+      resolveRequestStatus(requestId, 'approved');
+    }
+
+    return {
+      ok: true,
+      user: updatedUser,
+      message:
+        role === 'school-admin'
+          ? 'Сургуулийн админы эрх амжилттай олголоо.'
+          : 'Эрх амжилттай олголоо.',
+    };
   };
 
+  const assignSchoolAdminFromPending = ({ pendingId, requestId, school }) => {
+    const targetRequestId = requestId || pendingId;
+    const request = roleRequests.find((item) => item.id === targetRequestId);
+
+    if (!request) {
+      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
+    }
+
+    return applyRoleToUser({
+      userId: request.requesterId,
+      role: 'school-admin',
+      school: school || request.school,
+      requestId: request.id,
+    });
+  };
+
+  const assignSchoolAdminToUser = ({ userId, school }) =>
+    applyRoleToUser({
+      userId,
+      role: 'school-admin',
+      school,
+      note: 'Системийн админ Gmail-ээр хайж шууд эрх олгов.',
+    });
+
+  const assignPendingUser = ({ pendingId, requestId, role, school }) => {
+    const targetRequestId = requestId || pendingId;
+    const request = roleRequests.find((item) => item.id === targetRequestId);
+
+    if (!request) {
+      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
+    }
+
+    return applyRoleToUser({
+      userId: request.requesterId,
+      role,
+      school: school || request.school,
+      requestId: request.id,
+    });
+  };
+
+  const assignUserDirect = ({ userId, role, school }) =>
+    applyRoleToUser({
+      userId,
+      role,
+      school,
+      note: 'Админ Gmail-ээр хайж шууд эрх олгов.',
+    });
+
   const rejectPendingUser = (pendingId) => {
-    setPendingUsers((prev) => prev.filter((item) => item.id !== pendingId));
+    const request = roleRequests.find((item) => item.id === pendingId);
+
+    if (!request) {
+      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
+    }
+
+    resolveRequestStatus(pendingId, 'rejected');
+
+    if (request.requesterId) {
+      updateUser(request.requesterId, {
+        requestStatus: 'Татгалзсан',
+      });
+    }
+
+    return { ok: true, message: 'Хүсэлтийг татгалзлаа.' };
   };
 
   const findStudentByCode = (code) => {
@@ -763,12 +944,15 @@ export function AppProvider({ children }) {
     [exams, currentUser]
   );
 
+
   const schoolAdminUsers = useMemo(
     () =>
       currentUser?.role === 'school-admin'
         ? users.filter(
             (user) =>
-              user.school === currentUser.school && user.id !== currentUser.id
+              user.school === currentUser.school &&
+              user.id !== currentUser.id &&
+              user.role !== 'system-admin'
           )
         : [],
     [users, currentUser]
@@ -782,15 +966,36 @@ export function AppProvider({ children }) {
     [courses, currentUser]
   );
 
+  const systemAdminRequests = useMemo(
+    () =>
+      roleRequests.filter(
+        (request) =>
+          request?.status === 'pending' &&
+          request.targetRole === 'school-admin'
+      ),
+    [roleRequests]
+  );
+
   const schoolAdminPendingUsers = useMemo(
     () =>
       currentUser?.role === 'school-admin'
-        ? pendingUsers.filter(
-            (item) =>
-              item.email.toLowerCase() !== currentUser.email.toLowerCase()
+        ? roleRequests.filter(
+            (request) =>
+              request?.status === 'pending' &&
+              ['teacher', 'student'].includes(request.targetRole) &&
+              request.school === currentUser.school &&
+              request.email?.toLowerCase() !== currentUser.email?.toLowerCase()
           )
         : [],
-    [pendingUsers, currentUser]
+    [roleRequests, currentUser]
+  );
+
+  const myRoleRequests = useMemo(
+    () =>
+      currentUser
+        ? roleRequests.filter((request) => request.requesterId === currentUser.id)
+        : [],
+    [roleRequests, currentUser]
   );
 
   const reports = useMemo(() => {
@@ -799,7 +1004,11 @@ export function AppProvider({ children }) {
     const admins = users.filter((user) =>
       ['system-admin', 'school-admin'].includes(user.role)
     ).length;
+    const systemUsers = users.filter((user) => user.role === 'system-user').length;
     const schools = [...new Set(users.map((user) => user.school).filter(Boolean))].length;
+    const pendingCount = roleRequests.filter(
+      (request) => request?.status === 'pending'
+    ).length;
     const perDay = [12, 18, 22, 19, 28, 25, 31, 35, 29, 38, 44, 37];
 
     const heatmap = Array.from({ length: 7 }, (_, row) =>
@@ -827,10 +1036,12 @@ export function AppProvider({ children }) {
         students,
         teachers,
         admins,
+        systemUsers,
         schools,
-        pending: pendingUsers.length,
+        pending: pendingCount,
         trend: perDay,
         distribution: [
+          { label: 'Шинэ хэрэглэгч', value: systemUsers },
           { label: 'Оюутан', value: students },
           { label: 'Багш', value: teachers },
           { label: 'Админ', value: admins },
@@ -879,7 +1090,7 @@ export function AppProvider({ children }) {
         scoreTrend: [48, 52, 61, 57, 68, 74, 79],
       },
     };
-  }, [users, courses, teams, exams, attempts, pendingUsers]);
+  }, [users, courses, teams, exams, attempts, roleRequests]);
 
   const value = {
     users,
@@ -889,15 +1100,23 @@ export function AppProvider({ children }) {
     exams,
     attempts,
     settings,
-    pendingUsers,
+    roleLabels,
+    availableSchools,
+    roleRequests,
+    systemAdminRequests,
+    myRoleRequests,
     registerUser,
     loginUser,
     logout,
     updateUser,
     deleteUser,
     refreshCurrentUser,
+    submitRoleRequest,
+    cancelRoleRequest,
     assignSchoolAdminFromPending,
+    assignSchoolAdminToUser,
     assignPendingUser,
+    assignUserDirect,
     rejectPendingUser,
     findStudentByCode,
     createCourse,
