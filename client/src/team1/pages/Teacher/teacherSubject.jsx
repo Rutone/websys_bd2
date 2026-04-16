@@ -46,16 +46,24 @@ const TeacherPage = () => {
         </header>
         <main className="flex-1 p-10 overflow-y-auto">
           
-          <div className="mb-8 flex items-center gap-4 ">
+          <div className="mb-8 flex flex-wrap items-center gap-4 ">
              <div className="w-1.5 h-8 bg-blue-600 rounded-full"></div>
              <h1 className="text-2xl font-black text-[#1e235a] tracking-tight">Хичээлийн мэдээлэл</h1>
-             <button 
-             onClick={() => navigate('teacherSubjectEdit')} 
-             className="flex gap-2 bg-white border border-slate-200 px-5 py-2.5 rounded-2xl text-sm font-bold text-slate-600 shadow-sm hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all active:scale-95 group"
-              >
-            <img src="/team1/edit.png" alt="edit" className="w-4 h-4 group-hover:rotate-12 transition-transform " />
-            Засах
-        </button>
+             <div className="flex gap-3 ml-auto">
+               <button 
+                 onClick={() => navigate('content')} 
+                 className="flex gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-2xl text-sm font-bold shadow-sm hover:bg-blue-700 transition-all active:scale-95"
+               >
+                 Агуулга харах
+               </button>
+               <button 
+                 onClick={() => navigate('edit')} 
+                 className="flex gap-2 bg-white border border-slate-200 px-5 py-2.5 rounded-2xl text-sm font-bold text-slate-600 shadow-sm hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all active:scale-95 group"
+               >
+                 <img src="/team1/edit.png" alt="edit" className="w-4 h-4 group-hover:rotate-12 transition-transform " />
+                 Засах
+               </button>
+             </div>
           </div>
 
           <div className="bg-white rounded-3xl shadow-lg flex overflow-hidden mb-10 border border-slate-200/60">
