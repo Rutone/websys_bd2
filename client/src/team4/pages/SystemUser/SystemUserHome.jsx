@@ -1,233 +1,106 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 
-const requestRoleLabel = {
-  'school-admin': 'Сургуулийн админ',
-  teacher: 'Багш',
-  student: 'Оюутан',
-};
-
-const statusLabel = {
-  pending: 'Хүлээгдэж байна',
-  approved: 'Зөвшөөрөгдсөн',
-  rejected: 'Татгалзсан',
-  cancelled: 'Цуцалсан',
+const roleNames = {
+  10: 'Сургуулийн админ',
+  20: 'Багш',
+  30: 'Оюутан',
 };
 
 export default function SystemUserHome() {
-  const {
-    currentUser,
-    logout,
-    availableSchools,
-    myRoleRequests,
-    submitRoleRequest,
-    cancelRoleRequest,
-    roleLabels,
-  } = useApp();
-
-  const [form, setForm] = useState({
-    targetRole: 'teacher',
-    school: currentUser?.school || availableSchools[0] || '',
-  });
+  const { currentUser, logout, schools, roles, requestSchoolRole, pendingUsers } = useApp();
+  const requestableRoles = useMemo(
+    () => roles.filter((item) => [10, 20, 30].includes(Number(item.id))),
+    [roles],
+  );
+  const [form, setForm] = useState({ schoolId: '', roleId: '', description: '' });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!form.school && availableSchools.length) {
-      setForm((prev) => ({ ...prev, school: availableSchools[0] }));
-    }
-  }, [availableSchools, form.school]);
-
-  const pendingCount = useMemo(
-    () => myRoleRequests.filter((item) => item.status === 'pending').length,
-    [myRoleRequests]
-  );
-
-  const onSubmit = (event) => {
-    event.preventDefault();
-    const result = submitRoleRequest(form);
-
-    if (!result.ok) {
-      setError(result.message);
-      setMessage('');
+  const submit = async () => {
+    const result = await requestSchoolRole(form);
+    if (result.ok) {
+      setMessage(result.message);
+      setError('');
+      setForm({ ...form, description: '' });
       return;
     }
-
-    setError('');
-    setMessage(result.message);
-  };
-
-  const onCancel = (requestId) => {
-    const result = cancelRoleRequest(requestId);
-    setError('');
-    setMessage(result.message || '');
+    setError(result.message);
+    setMessage('');
   };
 
   return (
     <div className="page-shell" style={{ padding: 32 }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gap: 18 }}>
-        <section className="card">
-          <div className="split-header">
-            <div>
-              <h1 className="card-title" style={{ marginBottom: 8 }}>
-                Шинэ хэрэглэгчийн нүүр хуудас
-              </h1>
-              <div style={{ color: '#6b7791' }}>
-                Бүртгүүлсний дараа эндээсээ шууд эрхийн хүсэлт илгээнэ.
-              </div>
-            </div>
-            <button className="secondary-btn" onClick={logout}>
-              Гарах
-            </button>
+      <div className="card" style={{ maxWidth: 1100, margin: '0 auto' }}>
+        <div className="split-header">
+          <div>
+            <h1 className="card-title" style={{ marginBottom: 8 }}>Вебийн танилцуулга хэсэг</h1>
+            <div style={{ color: '#6b7791' }}>{currentUser?.name} систем рүү амжилттай нэвтэрлээ.</div>
           </div>
+          <button className="secondary-btn" onClick={logout}>Гарах</button>
+        </div>
+        <p>Энэ хэрэглэгч ерөнхий мэдээлэл үзэхээс гадна сургууль, эрхээ сонгоод хүсэлт илгээх боломжтой.</p>
 
-          <div className="grid-4">
-            <div className="stat-card">
-              <div className="stat-label">Одоогийн эрх</div>
-              <div className="stat-value" style={{ fontSize: 24 }}>
-                {roleLabels[currentUser?.role] || currentUser?.role}
-              </div>
+        <div className="grid-3" style={{ marginBottom: 24 }}>
+          <div className="stat-card"><div className="stat-label">Хандах боломж</div><div className="stat-value">Web View</div></div>
+          <div className="stat-card"><div className="stat-label">Эрх</div><div className="stat-value">Read Only</div></div>
+          <div className="stat-card"><div className="stat-label">Төлөв</div><div className="stat-value">Идэвхтэй</div></div>
+        </div>
+
+        <section className="card" style={{ marginBottom: 24 }}>
+          <h2 className="card-title">Сургууль руу эрхийн хүсэлт илгээх</h2>
+          {message && <div className="success-box">{message}</div>}
+          {error && <div className="auth-error">{error}</div>}
+          <div className="grid-3">
+            <div className="form-row">
+              <label className="label">Сургууль</label>
+              <select className="select" value={form.schoolId} onChange={(e) => setForm({ ...form, schoolId: e.target.value })}>
+                <option value="">Сургууль сонгох</option>
+                {schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Өөрийн код</div>
-              <div className="stat-value" style={{ fontSize: 24 }}>
-                {currentUser?.userCode || '-'}
-              </div>
+            <div className="form-row">
+              <label className="label">Хүсэх эрх</label>
+              <select className="select" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
+                <option value="">Эрх сонгох</option>
+                {requestableRoles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Сонгосон сургууль</div>
-              <div className="stat-value" style={{ fontSize: 24 }}>
-                {currentUser?.school || '-'}
-              </div>
+            <div className="form-row">
+              <label className="label">Хүсэлт хаашаа очих вэ?</label>
+              <input
+                className="input"
+                readOnly
+                value={Number(form.roleId) === 10 ? 'Системийн админ' : form.schoolId ? 'Тухайн сургуулийн админ' : '-'}
+              />
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Хүлээгдэж буй хүсэлт</div>
-              <div className="stat-value" style={{ fontSize: 24 }}>
-                {pendingCount}
-              </div>
-            </div>
+          </div>
+          <div className="form-row" style={{ marginTop: 16 }}>
+            <label className="label">Тайлбар</label>
+            <textarea className="input" rows="4" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Яагаад энэ эрх хэрэгтэйгээ товч бичнэ үү" />
+          </div>
+          <div className="actions" style={{ marginTop: 16 }}>
+            <button className="primary-btn" onClick={submit}>Хүсэлт илгээх</button>
           </div>
         </section>
 
-        <div className="grid-2">
-          <section className="card">
-            <h2 className="card-title">Миний мэдээлэл</h2>
-            <div className="grid-2">
-              <div className="form-row">
-                <label className="label">Нэр</label>
-                <input className="input" value={currentUser?.name || ''} readOnly />
-              </div>
-              <div className="form-row">
-                <label className="label">Gmail</label>
-                <input className="input" value={currentUser?.email || ''} readOnly />
-              </div>
-              <div className="form-row">
-                <label className="label">Утас</label>
-                <input className="input" value={currentUser?.phone || ''} readOnly />
-              </div>
-              <div className="form-row">
-                <label className="label">Одоогийн төлөв</label>
-                <input
-                  className="input"
-                  value={currentUser?.requestStatus || 'Хүсэлт илгээгээгүй'}
-                  readOnly
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="card">
-            <h2 className="card-title">Эрхийн хүсэлт илгээх</h2>
-            {error && <div className="auth-error">{error}</div>}
-            {message && <div className="success-box">{message}</div>}
-
-            {currentUser?.role !== 'system-user' ? (
-              <div className="empty-box">
-                Та аль хэдийн {roleLabels[currentUser?.role] || currentUser?.role} эрхтэй болсон байна.
-              </div>
-            ) : (
-              <form onSubmit={onSubmit}>
-                <div className="form-row">
-                  <label className="label">Сургууль</label>
-                  <select
-                    className="select"
-                    value={form.school}
-                    onChange={(e) => setForm({ ...form, school: e.target.value })}
-                  >
-                    {availableSchools.map((school) => (
-                      <option key={school} value={school}>
-                        {school}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-row">
-                  <label className="label">Хүсэж буй эрх</label>
-                  <select
-                    className="select"
-                    value={form.targetRole}
-                    onChange={(e) => setForm({ ...form, targetRole: e.target.value })}
-                  >
-                    <option value="school-admin">Сургуулийн админ</option>
-                    <option value="teacher">Багш</option>
-                    <option value="student">Оюутан</option>
-                  </select>
-                </div>
-
-                <div className="empty-box" style={{ marginBottom: 14, textAlign: 'left' }}>
-                  {form.targetRole === 'school-admin'
-                    ? 'Энэ хүсэлт зөвхөн системийн админ руу очно.'
-                    : 'Энэ хүсэлт зөвхөн таны сонгосон сургуулийн админ руу очно.'}
-                </div>
-
-                <button className="primary-btn" type="submit">
-                  Хүсэлт илгээх
-                </button>
-              </form>
-            )}
-          </section>
-        </div>
-
         <section className="card">
-          <h2 className="card-title">Миний хүсэлтийн түүх</h2>
-          {!myRoleRequests.length ? (
-            <div className="empty-box">Одоогоор хүсэлт илгээгээгүй байна.</div>
+          <h2 className="card-title">Миний илгээсэн хүсэлтүүд</h2>
+          {!pendingUsers.length ? (
+            <div className="empty-box">Одоогоор хүсэлт алга.</div>
           ) : (
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr>
-                    <th>Хүссэн эрх</th>
-                    <th>Сургууль</th>
-                    <th>Хаашаа очих</th>
-                    <th>Төлөв</th>
-                    <th>Үйлдэл</th>
-                  </tr>
+                  <tr><th>Сургууль</th><th>Хүссэн эрх</th><th>Тайлбар</th><th>Төлөв</th></tr>
                 </thead>
                 <tbody>
-                  {myRoleRequests.map((request) => (
-                    <tr key={request.id}>
-                      <td>{requestRoleLabel[request.targetRole] || request.targetRole}</td>
-                      <td>{request.school || '-'}</td>
-                      <td>
-                        {request.targetAdmin === 'system-admin'
-                          ? 'Системийн админ'
-                          : 'Сургуулийн админ'}
-                      </td>
-                      <td>{statusLabel[request.status] || request.status}</td>
-                      <td>
-                        {request.status === 'pending' ? (
-                          <button
-                            className="danger-btn"
-                            onClick={() => onCancel(request.id)}
-                          >
-                            Цуцлах
-                          </button>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
+                  {pendingUsers.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.schoolName || '-'}</td>
+                      <td>{item.roleName || roleNames[item.roleId] || item.roleId}</td>
+                      <td>{item.description || '-'}</td>
+                      <td>{item.statusName || 'Хүлээгдэж байна'}</td>
                     </tr>
                   ))}
                 </tbody>

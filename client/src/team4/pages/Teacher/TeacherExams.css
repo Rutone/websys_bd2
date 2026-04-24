@@ -1,8 +1,16 @@
-.teacher-question-area, .teacher-exam-list { display: grid; gap: 12px; }
-.teacher-question-box, .teacher-exam-item { border-radius: 18px; border: 1px solid #e2eaf8; background: #f9fbff; padding: 14px; }
-.teacher-question-head { font-weight: 800; margin-bottom: 8px; }
+.teacher-question-area, .teacher-exam-list { display: grid; gap: 14px; }
+.teacher-question-box, .teacher-exam-item {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition);
+}
+.teacher-question-box:hover, .teacher-exam-item:hover { border-color: var(--muted-3); }
+.teacher-question-head { font-weight: 800; margin-bottom: 10px; color: var(--ink); }
 .teacher-option-input { margin-bottom: 10px; }
-.teacher-exam-item span { display: block; color: #6d7b95; margin-top: 6px; }
+.teacher-exam-item span { display: block; color: var(--muted); margin-top: 5px; font-size: 13px; }
 .teacher-exam-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
-.teacher-question-title-row { margin-bottom: 8px; }
+.teacher-question-title-row { margin-bottom: 10px; }
 @media (max-width: 768px) { .teacher-exam-item { display: grid; } }

@@ -1,18 +1,24 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { uid, examScore } from '../utils/helpers';
+import {
+  api,
+  apiDelete,
+  apiGet,
+  apiPost,
+  apiPut,
+  getStoredRoleKey,
+  getStoredSchool,
+  getStoredUser,
+  login as apiLogin,
+  logout as apiLogout,
+  parseField,
+  register as apiRegister,
+  roleKeyFromSchool,
+  withCurrentUser,
+} from '../utils/api';
+import { ROLES, SESSION_EXPIRED_EVENT, STORAGE_KEYS } from '../utils/constants';
+import { examScore } from '../utils/helpers';
 
 const AppContext = createContext(null);
-
-const storageKeys = {
-  users: 'lms_users',
-  currentUser: 'lms_current_user',
-  courses: 'lms_courses',
-  teams: 'lms_teams',
-  exams: 'lms_exams',
-  attempts: 'lms_attempts',
-  settings: 'lms_settings',
-  pendingUsers: 'lms_pending_users',
-};
 
 const read = (key, fallback) => {
   const raw = localStorage.getItem(key);
@@ -24,1101 +30,935 @@ const read = (key, fallback) => {
   }
 };
 
-const SYSTEM_ADMIN = {
-  id: 'seed_system_admin',
-  email: 'admin@must.edu.mn',
-  password: '123',
-  role: 'system-admin',
-  name: 'Системийн админ',
-  fatherName: 'A',
-  lastName: 'A',
-  school: '',
-  description: 'Системийн админ',
-  phone: '',
-  status: 'Идэвхтэй',
-  createdAt: '2026-04-01T09:00:00.000Z',
-};
+function toUser(raw = {}, fallbackRole = 'system-user', fallbackSchool = '') {
+  const first = raw.first_name || '';
+  const last = raw.last_name || '';
+  const family = raw.family_name || '';
+  const name = [first, last].filter(Boolean).join(' ').trim() || raw.username || raw.email || raw.name || 'Хэрэглэгч';
+  const roleObj = parseField(raw, 'role');
+  let role = fallbackRole;
+  if (roleObj?.id === ROLES.ADMIN) role = Number(raw.school_id || raw.id) === 0 ? 'system-admin' : 'school-admin';
+  if (roleObj?.id === ROLES.TEACHER) role = 'teacher';
+  if (roleObj?.id === ROLES.STUDENT) role = 'student';
 
-const defaultSettings = {
-  schoolName: 'Монгол Улсын Их Сургууль',
-  academicYear: '2024-2025',
-  semester: '1-р улирал',
-  semesterStart: '2024-09-01',
-  semesterEnd: '2024-12-31',
-  emailNotification: true,
-  studentSelfRegister: true,
-  twoFactorAuth: false,
-};
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    name,
+    firstName: first,
+    lastName: last,
+    fatherName: family,
+    email: raw.email || '',
+    phone: raw.phone || '',
+    picture: raw.picture || '',
+    status: Number(raw.is_active) === 0 ? 'Идэвхгүй' : 'Идэвхтэй',
+    department: '',
+    school: fallbackSchool || raw.school_name || '',
+    role,
+    username: raw.username || '',
+    teacherCode: raw.username || '',
+    studentCode: raw.username || '',
+    raw,
+  };
+}
 
-const roleLabels = {
-  'system-admin': 'Системийн админ',
-  'system-user': 'Шинэ хэрэглэгч',
-  'school-admin': 'Сургуулийн админ',
-  teacher: 'Багш',
-  student: 'Оюутан',
-};
+function toCourse(raw = {}, teacherName = '') {
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    title: raw.name || 'Хичээл',
+    description: raw.description || '',
+    credits: Number(raw.credits || 0),
+    teacherName,
+    teacherId: raw.teacher_id ? String(raw.teacher_id) : '',
+    code: raw.code || '',
+    day: raw.day || '',
+    time: raw.time || '',
+    lessonType: raw.lesson_type || '',
+    classType: raw.class_type || '',
+    classroom: raw.classroom || '',
+    examSchedule: raw.exam_schedule || '',
+    examDescription: raw.exam_description || '',
+    schoolId: raw.school_id || null,
+    categoryId: raw.category_id || null,
+    startOn: raw.start_on || '',
+    endOn: raw.end_on || '',
+    students: [],
+    raw,
+  };
+}
 
-const DEFAULT_SCHOOLS = ['ШУТИС', 'МУИС', 'СЭЗИС', 'ХААИС', 'МУБИС'];
+function toExam(raw = {}, courseMap = {}) {
+  const courseName = parseField(raw, 'course') || courseMap[String(raw.course_id)]?.title || 'Хичээл';
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    courseId: String(raw.course_id || ''),
+    courseTitle: typeof courseName === 'string' ? courseName : courseName?.name || 'Хичээл',
+    title: raw.name || 'Шалгалт',
+    description: raw.description || '',
+    duration: Number(raw.duration || 20),
+    totalPoint: Number(raw.total_point || 0),
+    gradePoint: Number(raw.grade_point || 0),
+    openOn: raw.open_on || '',
+    endOn: raw.end_on || '',
+    closeOn: raw.close_on || '',
+    maxAttempt: Number(raw.max_attempt || 1),
+    questions: Array.isArray(raw.questions) ? raw.questions : [],
+    raw,
+  };
+}
+
+function toGroup(raw = {}, courseMap = {}) {
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    name: raw.name || 'Баг',
+    courseId: String(raw.course_id || ''),
+    courseTitle: courseMap[String(raw.course_id)]?.title || 'Хичээл',
+    attendance: 90,
+    members: [],
+    raw,
+  };
+}
+
+function toSchool(raw = {}) {
+  const roleObj = parseField(raw, 'role');
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    name: raw.name || 'Сургууль',
+    roleId: roleObj?.id ? Number(roleObj.id) : null,
+    roleName: roleObj?.name || '',
+    raw,
+  };
+}
+
+function toRole(raw = {}) {
+  return {
+    id: Number(raw.id),
+    name: raw.name || '',
+    raw,
+  };
+}
+
+function toMembershipRequest(raw = {}, schoolMap = {}, roleMap = {}) {
+  const userObj = parseField(raw, 'user') || {};
+  const roleObj = parseField(raw, 'role') || roleMap[String(raw.role_id)] || {};
+  const schoolObj = parseField(raw, 'school') || schoolMap[String(raw.school_id)] || {};
+  const statusObj = parseField(raw, 'status') || {};
+  const createdName = [userObj.first_name, userObj.last_name].filter(Boolean).join(' ').trim() || userObj.email || `User ${raw.created_by || raw.id}`;
+  return {
+    id: String(raw.id),
+    apiId: raw.id,
+    userId: String(userObj.id || raw.created_by || ''),
+    name: createdName,
+    email: userObj.email || '',
+    phone: userObj.phone || '',
+    description: raw.description || '',
+    roleId: Number(raw.role_id || roleObj.id || 0),
+    roleName: roleObj.name || '',
+    schoolId: String(raw.school_id || schoolObj.id || ''),
+    schoolName: schoolObj.name || '',
+    statusId: Number(raw.status_id || statusObj.id || 0),
+    statusName: statusObj.name || '',
+    createdOn: raw.created_on || '',
+    approvedOn: raw.approved_on || '',
+    approvedBy: raw.approved_by || null,
+    raw,
+  };
+}
 
 export function AppProvider({ children }) {
-  const [users, setUsers] = useState(() => {
-    const storedUsers = read(storageKeys.users, []);
-    const hasSystemAdmin = storedUsers.some(
-      (user) =>
-        user.email?.toLowerCase() === 'admin@must.edu.mn' &&
-        user.role === 'system-admin'
-    );
-
-    return hasSystemAdmin ? storedUsers : [SYSTEM_ADMIN, ...storedUsers];
-  });
-
-  const [currentUser, setCurrentUser] = useState(() =>
-    read(storageKeys.currentUser, null)
-  );
-  const [courses, setCourses] = useState(() =>
-    read(storageKeys.courses, [])
-  );
-  const [teams, setTeams] = useState(() =>
-    read(storageKeys.teams, [])
-  );
-  const [exams, setExams] = useState(() =>
-    read(storageKeys.exams, [])
-  );
-  const [attempts, setAttempts] = useState(() =>
-    read(storageKeys.attempts, [])
-  );
-  const [settings, setSettings] = useState(() =>
-    read(storageKeys.settings, defaultSettings)
-  );
-  const [roleRequests, setRoleRequests] = useState(() =>
-    read(storageKeys.pendingUsers, [])
-  );
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
+  const [currentSchool, setCurrentSchool] = useState(() => getStoredSchool());
+  const [role, setRole] = useState(() => getStoredRoleKey());
+  const [users, setUsers] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [teams, setTeams] = useState(() => read(STORAGE_KEYS.TEAMS, []));
+  const [exams, setExams] = useState([]);
+  const [attempts, setAttempts] = useState(() => read(STORAGE_KEYS.ATTEMPTS, []));
+  const [localCourses, setLocalCourses] = useState(() => read(STORAGE_KEYS.LOCAL_COURSES, []));
+  const [localExams, setLocalExams] = useState(() => read(STORAGE_KEYS.LOCAL_EXAMS, []));
+  const [schoolRequests, setSchoolRequests] = useState([]);
+  const [schools, setSchools] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [teacherDirectory, setTeacherDirectory] = useState([]);
 
   useEffect(() => {
-    localStorage.setItem(storageKeys.users, JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem(storageKeys.currentUser, JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem(storageKeys.currentUser);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    localStorage.setItem(storageKeys.courses, JSON.stringify(courses));
-  }, [courses]);
-
-  useEffect(() => {
-    localStorage.setItem(storageKeys.teams, JSON.stringify(teams));
+    localStorage.setItem(STORAGE_KEYS.TEAMS, JSON.stringify(teams));
   }, [teams]);
-
   useEffect(() => {
-    localStorage.setItem(storageKeys.exams, JSON.stringify(exams));
-  }, [exams]);
-
-  useEffect(() => {
-    localStorage.setItem(storageKeys.attempts, JSON.stringify(attempts));
+    localStorage.setItem(STORAGE_KEYS.ATTEMPTS, JSON.stringify(attempts));
   }, [attempts]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LOCAL_COURSES, JSON.stringify(localCourses));
+  }, [localCourses]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LOCAL_EXAMS, JSON.stringify(localExams));
+  }, [localExams]);
 
   useEffect(() => {
-    localStorage.setItem(storageKeys.settings, JSON.stringify(settings));
-  }, [settings]);
-
-  useEffect(() => {
-    localStorage.setItem(storageKeys.pendingUsers, JSON.stringify(roleRequests));
-  }, [roleRequests]);
-
-  const availableSchools = useMemo(
-    () =>
-      Array.from(
-        new Set([
-          ...DEFAULT_SCHOOLS,
-          ...users.map((user) => user.school).filter(Boolean),
-          ...roleRequests.map((request) => request.school).filter(Boolean),
-        ])
-      ),
-    [users, roleRequests]
-  );
-
-  const registerUser = (payload) => {
-    const name = payload.name?.trim();
-    const email = payload.email?.trim().toLowerCase();
-    const phone = payload.phone?.trim();
-    const password = payload.password?.trim();
-
-
-    if (!name || !email || !phone || !password) {
-      return {
-        ok: false,
-        message: 'Нэр, Gmail, утас, нууц үг, кодоо бүрэн бөглөнө үү.',
-      };
-    }
-
-    const duplicateEmail = users.some(
-      (user) => user.email?.toLowerCase() === email
-    );
-
-  
-
-    if (duplicateCode) {
-      return { ok: false, message: 'Энэ код аль хэдийн ашиглагдсан байна.' };
-    }
-
-    const newUser = {
-      id: uid('user'),
-      name,
-      phone,
-      email,
-      password,
-      role: 'system-user',
-      school: '',
-      department: '',
-      studentCode: '',
-      teacherCode: '',
-      fatherName: '',
-      lastName: '',
-      description: roleLabels['system-user'],
-      createdAt: new Date().toISOString(),
-      status: 'Идэвхтэй',
-      requestStatus: 'Хүсэлт илгээгээгүй',
-    };
-
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
-
-    return {
-      ok: true,
-      user: newUser,
-      message: 'Бүртгэл амжилттай. Та одоо шууд нэвтэрсэн байна.',
-    };
-  };
-
-  const loginUser = (identifier, password) => {
-    const key = identifier.trim().toLowerCase();
-
-    const found = users.find((item) => {
-      const emailMatch = item.email?.toLowerCase() === key;
-      const studentCodeMatch = item.studentCode?.toLowerCase() === key;
-      const teacherCodeMatch = item.teacherCode?.toLowerCase() === key;
-
-    
-        return emailMatch && item.password === password;
-      
-    
-    });
-
-    if (!found) {
-      return { ok: false, message: 'Нэвтрэх мэдээлэл буруу байна.' };
-    }
-
-    setCurrentUser(found);
-    return { ok: true, user: found };
-  };
-
-  const logout = () => setCurrentUser(null);
-
-  const refreshCurrentUser = (nextUser) => {
-    setCurrentUser(nextUser || null);
-  };
-
-  const updateUser = (id, patch) => {
-    const existing = users.find((user) => user.id === id);
-    if (!existing) return null;
-
-    const updatedUser = { ...existing, ...patch };
-
-    setUsers((prev) =>
-      prev.map((user) => (user.id === id ? updatedUser : user))
-    );
-
-    if (currentUser?.id === id) {
-      setCurrentUser(updatedUser);
-    }
-
-    return updatedUser;
-  };
-
-  const deleteUser = (id) => {
-    setUsers((prev) => prev.filter((user) => user.id !== id));
-    setRoleRequests((prev) =>
-      prev.filter(
-        (request) => request.requesterId !== id && request.assignedUserId !== id
-      )
-    );
-    setCourses((prev) =>
-      prev.map((course) => ({
-        ...course,
-        students: course.students.filter((studentId) => studentId !== id),
-      }))
-    );
-    setTeams((prev) =>
-      prev.map((team) => ({
-        ...team,
-        members: team.members.filter((memberId) => memberId !== id),
-      }))
-    );
-    setAttempts((prev) =>
-      prev.filter((attempt) => attempt.studentId !== id)
-    );
-
-    if (currentUser?.id === id) {
+    const handleExpired = () => {
       setCurrentUser(null);
-    }
-  };
-
-  const submitRoleRequest = ({ targetRole, school }) => {
-    if (!currentUser) {
-      return { ok: false, message: 'Эхлээд нэвтэрнэ үү.' };
-    }
-
-    if (!['school-admin', 'teacher', 'student'].includes(targetRole)) {
-      return { ok: false, message: 'Хүссэн эрх буруу байна.' };
-    }
-
-    if (currentUser.role !== 'system-user') {
-      return {
-        ok: false,
-        message: 'Зөвхөн шинэ хэрэглэгч хүсэлт илгээх боломжтой.',
-      };
-    }
-
-    if (!school) {
-      return { ok: false, message: 'Сургуулиа сонгоно уу.' };
-    }
-
-    const hasPending = roleRequests.some(
-      (request) =>
-        request.requesterId === currentUser.id &&
-        request.status === 'pending' &&
-        request.targetRole === targetRole
-    );
-
-    if (hasPending) {
-      return {
-        ok: false,
-        message: 'Ижил төрлийн хүсэлт аль хэдийн илгээгдсэн байна.',
-      };
-    }
-
-    const request = {
-      id: uid('request'),
-      requesterId: currentUser.id,
-      name: currentUser.name,
-      email: currentUser.email,
-      phone: currentUser.phone,
-      userCode: currentUser.userCode || '',
-      currentRole: currentUser.role,
-      targetRole,
-      school,
-      targetAdmin:
-        targetRole === 'school-admin' ? 'system-admin' : 'school-admin',
-      status: 'pending',
-      createdAt: new Date().toISOString(),
+      setCurrentSchool(null);
+      setRole(null);
+      setUsers([]);
+      setCourses([]);
+      setExams([]);
+      setSchoolRequests([]);
+      setSchools([]);
+      setRoles([]);
+      setTeacherDirectory([]);
     };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+  }, []);
 
-    setRoleRequests((prev) => [request, ...prev]);
+  async function loadReferenceData() {
+    try {
+      const [schoolsData, rolesData] = await Promise.all([
+        api.schools.list().catch(() => ({ items: [] })),
+        api.roles.list().catch(() => ({ items: [] })),
+      ]);
+      setSchools((schoolsData?.items ?? []).map(toSchool));
+      setRoles((rolesData?.items ?? []).map(toRole));
+    } catch {
+      // ignore
+    }
+  }
 
-    const updatedUser = updateUser(currentUser.id, {
-      school,
-      requestStatus: 'Хүсэлт илгээсэн',
-      requestedRole: targetRole,
-    });
+  async function fetchTeacherStudents(courseList) {
+    const merged = [];
+    for (const course of courseList) {
+      try {
+        const data = await apiGet(`/courses/${course.apiId}/users`);
+        const items = data?.items ?? [];
+        for (const item of items) {
+          const userObj = parseField(item, 'user');
+          if (!userObj) continue;
+          merged.push({
+            id: String(userObj.id),
+            apiId: userObj.id,
+            name: userObj.name || userObj.email || `Оюутан ${userObj.id}`,
+            studentCode: userObj.username || '',
+            email: userObj.email || '',
+            phone: userObj.phone || '',
+            role: 'student',
+            school: currentSchool?.name || '',
+            department: '',
+          });
+        }
+      } catch {
+        // ignore per-course failure
+      }
+    }
+    const uniq = new Map();
+    merged.forEach((u) => uniq.set(u.id, u));
+    setUsers([...uniq.values()]);
+  }
 
-    return {
-      ok: true,
-      request,
-      user: updatedUser,
-      message:
-        targetRole === 'school-admin'
-          ? 'Системийн админ руу сургуулийн админы хүсэлт илгээгдлээ.'
-          : 'Сургуулийн админ руу эрхийн хүсэлт илгээгдлээ.',
-    };
+  async function fetchTeacherTeachers(courseList, schoolName = '') {
+    const merged = [];
+    for (const course of courseList) {
+      try {
+        const data = await api.courses.getTeachers(course.apiId);
+        const items = data?.items ?? [];
+        items.forEach((item) => {
+          merged.push({
+            id: String(item.id),
+            apiId: item.id,
+            name: [item.first_name || item.firstName, item.last_name || item.lastName].filter(Boolean).join(' ').trim() || item.email || `Багш ${item.id}`,
+            teacherCode: item.username || item.email || '',
+            email: item.email || '',
+            phone: item.phone || '',
+            role: 'teacher',
+            school: schoolName,
+            department: '',
+            picture: item.picture || '',
+            raw: item,
+          });
+        });
+      } catch {
+        // ignore per-course failure
+      }
+    }
+    const uniq = new Map();
+    merged.forEach((u) => uniq.set(u.id, u));
+    return [...uniq.values()];
+  }
+
+  async function fetchTeacherGroups(courseList, courseMap) {
+    const all = [];
+    for (const course of courseList) {
+      try {
+        const data = await api.courses.getGroups(course.apiId);
+        const items = data?.items ?? [];
+        items.forEach((g) => all.push(toGroup(g, courseMap)));
+      } catch {
+        // ignore
+      }
+    }
+    setTeams(all);
+  }
+
+  async function fetchSchoolMembers(school) {
+    if (!school?.apiId && !school?.id) return;
+    try {
+      const data = await api.schools.getUsers(school.apiId || school.id);
+      const items = data?.items ?? [];
+      const mapped = items.map((item) => toUser(item, roleKeyFromSchool(item), school.name));
+      setUsers(mapped);
+    } catch {
+      setUsers([]);
+    }
+  }
+
+  async function fetchSystemUsers() {
+    try {
+      const data = await api.users.list();
+      const items = data?.items ?? [];
+      setUsers(items.map((item) => toUser(item)));
+    } catch {
+      setUsers([]);
+    }
+  }
+
+  async function fetchSchoolRequests(roleKey, school, me) {
+    if (!me?.id) return;
+    const schoolMap = Object.fromEntries(schools.map((item) => [String(item.id), item]));
+    const roleMap = Object.fromEntries(roles.map((item) => [String(item.id), item]));
+
+    try {
+      if (roleKey === 'school-admin' && school?.id) {
+        const data = await api.schools.getRequests(school.id);
+        const items = (data?.items ?? [])
+          .map((item) => toMembershipRequest(item, schoolMap, roleMap))
+          .filter((item) => item.roleId !== ROLES.ADMIN);
+        setSchoolRequests(items);
+        return;
+      }
+
+      if (roleKey === 'system-admin') {
+        const schoolList = schools.length ? schools : ((await api.schools.list().catch(() => ({ items: [] })))?.items ?? []).map(toSchool);
+        const requests = [];
+        for (const item of schoolList) {
+          try {
+            const data = await api.schools.getRequests(item.id);
+            const mapped = (data?.items ?? [])
+              .map((row) => toMembershipRequest(row, schoolMap, roleMap))
+              .filter((row) => row.roleId === ROLES.ADMIN);
+            requests.push(...mapped);
+          } catch {
+            // ignore per-school error
+          }
+        }
+        setSchoolRequests(requests);
+        return;
+      }
+
+      if (roleKey === 'system-user') {
+        const mySchools = await api.users.getSchools(me.id).catch(() => ({ items: [] }));
+        const mine = (mySchools?.items ?? []).map(toSchool);
+        if (!mine.length) {
+          setSchoolRequests([]);
+          return;
+        }
+
+        const requests = [];
+        for (const item of mine) {
+          try {
+            const data = await api.schools.getRequests(item.id);
+            const mapped = (data?.items ?? [])
+              .map((row) => toMembershipRequest(row, schoolMap, roleMap))
+              .filter((row) => String(row.userId) === String(me.id));
+            requests.push(...mapped);
+          } catch {
+            // ignore
+          }
+        }
+        setSchoolRequests(requests);
+        return;
+      }
+
+      setSchoolRequests([]);
+    } catch {
+      setSchoolRequests([]);
+    }
+  }
+
+  async function loadAppData(user = currentUser, school = currentSchool, roleKey = role) {
+    if (!user?.id) return;
+    setLoading(true);
+    try {
+      await loadReferenceData();
+
+      const meData = await api.users.getMe();
+      const me = { ...toUser(meData), role: roleKey || 'system-user', school: school?.name || '' };
+      setCurrentUser(me);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(me));
+
+      if (!school) {
+        try {
+          const schoolsData = await api.users.getSchools(me.apiId);
+          const mySchools = schoolsData?.items ?? [];
+          if (mySchools[0]) {
+            school = mySchools[0];
+            roleKey = roleKeyFromSchool(mySchools[0]);
+            setCurrentSchool(mySchools[0]);
+            setRole(roleKey);
+            localStorage.setItem(STORAGE_KEYS.SCHOOL, JSON.stringify(mySchools[0]));
+            localStorage.setItem(STORAGE_KEYS.ROLE, roleKey);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      let apiCourses = [];
+      if (roleKey === 'teacher') {
+        const data = await api.users.getTeachingCourses(me.apiId);
+        apiCourses = (data?.items ?? []).map((c) => toCourse(c, me.name));
+      } else if (roleKey === 'student') {
+        const data = await api.users.getEnrolledCourses(me.apiId);
+        apiCourses = (data?.items ?? []).map((c) => {
+          const courseObj = parseField(c, 'course') || {};
+          const groupObj = parseField(c, 'group') || {};
+          return {
+            ...toCourse({ ...courseObj, id: c.course_id || courseObj.id }),
+            groupId: c.group_id || '',
+            groupName: groupObj?.name || '',
+            students: [String(me.id)],
+          };
+        });
+      }
+
+      const mergedCourses = [...apiCourses, ...localCourses];
+      setCourses(mergedCourses);
+      const courseMap = Object.fromEntries(mergedCourses.map((c) => [String(c.apiId || c.id), c]));
+
+      try {
+        const examData = await api.users.getExams(me.apiId);
+        const apiExams = (examData?.items ?? []).map((exam) => toExam(exam, courseMap));
+        setExams([...apiExams, ...localExams]);
+      } catch {
+        setExams([...localExams]);
+      }
+
+      if (roleKey === 'teacher') {
+        await fetchTeacherStudents(apiCourses);
+        const teacherList = await fetchTeacherTeachers(apiCourses, school?.name || '');
+        setTeacherDirectory(teacherList);
+        await fetchTeacherGroups(apiCourses, courseMap);
+      } else if (roleKey === 'student') {
+        const groups = [];
+        for (const course of apiCourses) {
+          try {
+            const data = await api.courses.getGroups(course.apiId);
+            (data?.items ?? []).forEach((g) => groups.push(toGroup(g, courseMap)));
+          } catch {
+            // ignore
+          }
+        }
+        setTeams(groups.filter((g) => g.courseId));
+      } else if (roleKey === 'school-admin') {
+        await fetchSchoolMembers(school);
+      } else if (roleKey === 'system-admin') {
+        await fetchSystemUsers();
+      } else {
+        setUsers([]);
+        setTeams([]);
+        setTeacherDirectory([]);
+      }
+
+      await fetchSchoolRequests(roleKey, school, me);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      loadAppData(currentUser, currentSchool, role);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const registerUser = async (payload) => {
+    if (!payload.name || !payload.email || !payload.phone) {
+      return { ok: false, message: 'Нэр, Gmail, утсаа бүрэн бөглөнө үү.' };
+    }
+    try {
+      await apiRegister(payload);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Бүртгэл амжилтгүй боллоо.' };
+    }
   };
 
-  const cancelRoleRequest = (requestId) => {
-    const request = roleRequests.find((item) => item.id === requestId);
-
-    if (!request || request.requesterId !== currentUser?.id) {
-      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
+  const loginUser = async (identifier, password) => {
+    try {
+      if (!identifier.includes('@')) {
+        return { ok: false, message: 'API хувилбар дээр имэйлээр нэвтэрнэ.' };
+      }
+      const result = await apiLogin(identifier.trim(), password);
+      const user = { ...toUser(result.me), role: result.role, school: result.school?.name || '' };
+      setCurrentUser(user);
+      setCurrentSchool(result.school);
+      setRole(result.role);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      if (result.school) localStorage.setItem(STORAGE_KEYS.SCHOOL, JSON.stringify(result.school));
+      if (result.role) localStorage.setItem(STORAGE_KEYS.ROLE, result.role);
+      await loadAppData(user, result.school, result.role);
+      return { ok: true, user };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Нэвтрэх мэдээлэл буруу байна.' };
     }
-
-    setRoleRequests((prev) =>
-      prev.map((item) =>
-        item.id === requestId
-          ? {
-              ...item,
-              status: 'cancelled',
-              cancelledAt: new Date().toISOString(),
-            }
-          : item
-      )
-    );
-
-    updateUser(currentUser.id, {
-      requestStatus: 'Хүсэлт цуцалсан',
-    });
-
-    return { ok: true, message: 'Хүсэлт цуцлагдлаа.' };
   };
 
-  const resolveRequestStatus = (requestId, status) => {
-    setRoleRequests((prev) =>
-      prev.map((item) =>
-        item.id === requestId
-          ? {
-              ...item,
-              status,
-              resolvedAt: new Date().toISOString(),
-              resolvedBy: currentUser?.email || '',
-            }
-          : item
-      )
-    );
+  const logout = async () => {
+    await apiLogout();
+    setCurrentUser(null);
+    setCurrentSchool(null);
+    setRole(null);
+    setUsers([]);
+    setCourses([]);
+    setExams([]);
+    setSchoolRequests([]);
   };
 
-  const applyRoleToUser = ({ userId, role, school, requestId, note }) => {
-    const foundUser = users.find((user) => user.id === userId);
-
-    if (!foundUser) {
-      return { ok: false, message: 'Хэрэглэгч олдсонгүй.' };
-    }
-
-    if (!school) {
-      return { ok: false, message: 'Сургууль сонгоно уу.' };
-    }
-
-    if (role === 'school-admin' && foundUser.role === 'school-admin') {
-      return {
-        ok: false,
-        message: 'Энэ хэрэглэгч аль хэдийн сургуулийн админ байна.',
-      };
-    }
-
-    if (role === 'teacher' && foundUser.role === 'teacher') {
-      return { ok: false, message: 'Энэ хэрэглэгч аль хэдийн багш байна.' };
-    }
-
-    if (role === 'student' && foundUser.role === 'student') {
-      return { ok: false, message: 'Энэ хэрэглэгч аль хэдийн оюутан байна.' };
-    }
-
-    const nextPatch = {
-      role,
-      school,
-      description: roleLabels[role] || '',
-      requestStatus: 'Зөвшөөрөгдсөн',
-      requestedRole: '',
-      approvedAt: new Date().toISOString(),
-      assignedBy: currentUser?.email || '',
-      approvalNote: note || '',
-    };
-
-    if (role === 'teacher') {
-      nextPatch.teacherCode = foundUser.userCode || foundUser.teacherCode || '';
-      nextPatch.studentCode = '';
-    }
-
-    if (role === 'student') {
-      nextPatch.studentCode = foundUser.userCode || foundUser.studentCode || '';
-      nextPatch.teacherCode = '';
-    }
-
-    if (role === 'school-admin') {
-      nextPatch.teacherCode = '';
-      nextPatch.studentCode = '';
-    }
-
-    const updatedUser = updateUser(userId, nextPatch);
-
-    if (requestId) {
-      resolveRequestStatus(requestId, 'approved');
-    }
-
-    return {
-      ok: true,
-      user: updatedUser,
-      message:
-        role === 'school-admin'
-          ? 'Сургуулийн админы эрх амжилттай олголоо.'
-          : 'Эрх амжилттай олголоо.',
-    };
+  const refreshCurrentUser = async () => {
+    await loadAppData();
   };
 
-  const assignSchoolAdminFromPending = ({ pendingId, requestId, school }) => {
-    const targetRequestId = requestId || pendingId;
-    const request = roleRequests.find((item) => item.id === targetRequestId);
-
-    if (!request) {
-      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
-    }
-
-    return applyRoleToUser({
-      userId: request.requesterId,
-      role: 'school-admin',
-      school: school || request.school,
-      requestId: request.id,
-    });
-  };
-
-  const assignSchoolAdminToUser = ({ userId, school }) =>
-    applyRoleToUser({
-      userId,
-      role: 'school-admin',
-      school,
-      note: 'Системийн админ Gmail-ээр хайж шууд эрх олгов.',
-    });
-
-  const assignPendingUser = ({ pendingId, requestId, role, school }) => {
-    const targetRequestId = requestId || pendingId;
-    const request = roleRequests.find((item) => item.id === targetRequestId);
-
-    if (!request) {
-      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
-    }
-
-    return applyRoleToUser({
-      userId: request.requesterId,
-      role,
-      school: school || request.school,
-      requestId: request.id,
-    });
-  };
-
-  const assignUserDirect = ({ userId, role, school }) =>
-    applyRoleToUser({
-      userId,
-      role,
-      school,
-      note: 'Админ Gmail-ээр хайж шууд эрх олгов.',
-    });
-
-  const rejectPendingUser = (pendingId) => {
-    const request = roleRequests.find((item) => item.id === pendingId);
-
-    if (!request) {
-      return { ok: false, message: 'Хүсэлт олдсонгүй.' };
-    }
-
-    resolveRequestStatus(pendingId, 'rejected');
-
-    if (request.requesterId) {
-      updateUser(request.requesterId, {
-        requestStatus: 'Татгалзсан',
+  const updateUser = async (id, patch) => {
+    try {
+      const targetId = String(id) === String(currentUser?.id) ? 'me' : id;
+      const body = withCurrentUser({
+        first_name: patch.firstName || patch.name || currentUser?.firstName || currentUser?.name || '',
+        last_name: patch.lastName || currentUser?.lastName || '',
+        family_name: patch.fatherName || currentUser?.fatherName || '',
+        email: patch.email || currentUser?.email || '',
+        phone: patch.phone || currentUser?.phone || '',
+        picture: patch.picture || currentUser?.picture || '',
       });
+      await apiPut(`/users/${targetId}`, body);
+      await loadAppData();
+      return { ok: true };
+    } catch {
+      const updated = { ...currentUser, ...patch };
+      setCurrentUser(updated);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updated));
+      return { ok: true, localOnly: true };
     }
-
-    return { ok: true, message: 'Хүсэлтийг татгалзлаа.' };
   };
 
-  const findStudentByCode = (code) => {
-    const normalized = code.trim().toLowerCase();
-
-    return users.find(
-      (user) =>
-        user.role === 'student' &&
-        (user.studentCode || '').toLowerCase() === normalized
-    );
-  };
-
-  const createCourse = (payload) => {
-    const course = {
-      id: uid('course'),
-      title: payload.title,
-      code: payload.code,
-      credits: Number(payload.credits) || 0,
-      description: payload.description || '',
-      day: payload.day || '',
-      time: payload.time || '',
-      classType: payload.classType || '',
-      classroom: payload.classroom || '',
-      lessonType: payload.lessonType || '',
-      examSchedule: payload.examSchedule || '',
-      examDescription: payload.examDescription || '',
-      teacherId: currentUser.id,
-      teacherName: currentUser.name,
-      school: currentUser.school,
-      students: payload.students || [],
-      coTeacherIds: payload.coTeacherIds || [],
-      createdAt: new Date().toISOString(),
-    };
-
-    setCourses((prev) => [...prev, course]);
-    return course;
-  };
-
-  const createCourseForTeacher = (payload) => {
-    const teacher = users.find(
-      (user) =>
-        user.id === payload.teacherId &&
-        user.role === 'teacher' &&
-        user.school === currentUser?.school
-    );
-
-    if (!teacher) {
-      return { ok: false, message: 'Багш олдсонгүй.' };
+  const deleteUser = async (id) => {
+    try {
+      await api.users.deleteById(id, withCurrentUser());
+      setUsers((prev) => prev.filter((u) => u.id !== String(id)));
+    } catch {
+      setUsers((prev) => prev.filter((u) => u.id !== String(id)));
     }
+  };
 
-    if (!payload.title || !payload.code) {
-      return { ok: false, message: 'Хичээлийн нэр болон код шаардлагатай.' };
+  const createCourse = async (payload) => {
+    try {
+      await api.courses.create(withCurrentUser({
+        name: payload.title || payload.name || '',
+        code: payload.code || '',
+        credits: Number(payload.credits || 0),
+        description: payload.description || '',
+        day: payload.day || '',
+        time: payload.time || '',
+        class_type: payload.classType || '',
+        classroom: payload.classroom || '',
+        lesson_type: payload.lessonType || '',
+        exam_schedule: payload.examSchedule || '',
+        exam_description: payload.examDescription || '',
+        school_id: currentSchool?.apiId || currentSchool?.id || null,
+      }));
+      await loadAppData();
+      return { ok: true, message: 'Хичээл амжилттай нэмэгдлээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Хичээл нэмэхэд алдаа гарлаа.' };
     }
+  };
+  const createCourseForTeacher = createCourse;
 
-    const duplicate = courses.some(
-      (course) =>
-        course.teacherId === teacher.id &&
-        course.code?.toLowerCase() === payload.code.toLowerCase()
-    );
-
-    if (duplicate) {
-      return { ok: false, message: 'Энэ багш дээр ижил кодтой хичээл байна.' };
+  const updateCourse = async (courseId, patch) => {
+    const found = courses.find((c) => c.id === String(courseId));
+    if (!found) return;
+    if (found.apiId) {
+      try {
+        await api.courses.updateById(found.apiId, withCurrentUser({
+          name: patch.title || found.title,
+          description: patch.description || found.description || '',
+          credits: patch.credits ?? found.credits ?? 0,
+          start_on: patch.startOn || found.startOn || null,
+          end_on: patch.endOn || found.endOn || null,
+        }));
+        await loadAppData();
+        return;
+      } catch {
+        // fall back to local merge
+      }
     }
-
-    const course = {
-      id: uid('course'),
-      title: payload.title,
-      code: payload.code,
-      credits: Number(payload.credits) || 0,
-      description: payload.description || '',
-      day: payload.day || '',
-      time: payload.time || '',
-      classType: payload.classType || '',
-      classroom: payload.classroom || '',
-      lessonType: payload.lessonType || '',
-      examSchedule: payload.examSchedule || '',
-      examDescription: payload.examDescription || '',
-      teacherId: teacher.id,
-      teacherName: teacher.name,
-      school: teacher.school,
-      students: [],
-      coTeacherIds: [],
-      createdAt: new Date().toISOString(),
-      createdBySchoolAdmin: currentUser?.email || '',
-    };
-
-    setCourses((prev) => [...prev, course]);
-    return { ok: true, course, message: 'Багш дээр хичээл амжилттай нэмэгдлээ.' };
+    setCourses((prev) => prev.map((c) => c.id === String(courseId) ? { ...c, ...patch } : c));
+    setLocalCourses((prev) => prev.map((c) => c.id === String(courseId) ? { ...c, ...patch } : c));
   };
 
-  const addTeacherToCourse = (courseId, teacherId) => {
-    const found = users.find(
-      (user) => user.id === teacherId && user.role === 'teacher'
-    );
-
-    if (!found) {
-      return { ok: false, message: 'Багш олдсонгүй.' };
+  const deleteCourse = async (courseId) => {
+    const found = courses.find((c) => c.id === String(courseId));
+    if (found?.apiId) {
+      try {
+        await api.courses.deleteById(found.apiId, withCurrentUser());
+      } catch {
+        // ignore
+      }
     }
-
-    let message = 'Багш хичээлд нэмэгдлээ.';
-
-    setCourses((prev) =>
-      prev.map((course) => {
-        if (course.id !== courseId) return course;
-
-        if (
-          course.teacherId !== currentUser?.id &&
-          !(course.coTeacherIds || []).includes(currentUser?.id)
-        ) {
-          return course;
-        }
-
-        if (course.school !== found.school) {
-          message = 'Өөр сургуулийн багш нэмэх боломжгүй.';
-          return course;
-        }
-
-        if (
-          course.teacherId === teacherId ||
-          (course.coTeacherIds || []).includes(teacherId)
-        ) {
-          message = 'Энэ багш өмнө нь нэмэгдсэн байна.';
-          return course;
-        }
-
-        return {
-          ...course,
-          coTeacherIds: [...(course.coTeacherIds || []), teacherId],
-        };
-      })
-    );
-
-    return { ok: true, message };
+    setCourses((prev) => prev.filter((c) => c.id !== String(courseId)));
+    setLocalCourses((prev) => prev.filter((c) => c.id !== String(courseId)));
   };
 
-  const updateCourse = (courseId, patch) => {
-    let updated = null;
-
-    setCourses((prev) =>
-      prev.map((course) => {
-        if (course.id !== courseId) return course;
-        updated = { ...course, ...patch };
-        return updated;
-      })
-    );
-
-    return updated;
+  const addStudentToCourseByCode = async (courseId, studentCode) => {
+    const student = users.find((u) => (u.studentCode || '').toLowerCase() === (studentCode || '').toLowerCase());
+    if (!student) return { ok: false, message: 'Оюутан олдсонгүй.' };
+    return addStudentToCourse(courseId, student.id);
   };
 
-  const deleteCourse = (courseId) => {
-    setCourses((prev) => prev.filter((course) => course.id !== courseId));
-    setTeams((prev) => prev.filter((team) => team.courseId !== courseId));
-    setExams((prev) => prev.filter((exam) => exam.courseId !== courseId));
-    setAttempts((prev) =>
-      prev.filter((attempt) => {
-        const exam = exams.find((item) => item.id === attempt.examId);
-        return exam?.courseId !== courseId;
-      })
-    );
-  };
-
-  const addStudentToCourseByCode = (courseId, studentCode) => {
-    const found = findStudentByCode(studentCode);
-
-    if (!found) {
-      return { ok: false, message: 'Системд бүртгэлтэй оюутан олдсонгүй.' };
+  const addStudentToCourse = async (courseId, studentId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    if (!course?.apiId) {
+      return { ok: false, message: 'API course биш байна.' };
     }
-
-    let message = 'Оюутан хичээлд нэмэгдлээ.';
-
-    setCourses((prev) =>
-      prev.map((course) => {
-        if (course.id !== courseId) return course;
-
-        if (course.students.includes(found.id)) {
-          message = 'Энэ оюутан өмнө нь нэмэгдсэн байна.';
-          return course;
-        }
-
-        return {
-          ...course,
-          students: [...course.students, found.id],
-        };
-      })
-    );
-
-    return { ok: true, student: found, message };
-  };
-
-  const addStudentToCourse = (courseId, studentId) => {
-    const found = users.find(
-      (user) => user.id === studentId && user.role === 'student'
-    );
-
-    if (!found) {
-      return { ok: false, message: 'Оюутан олдсонгүй.' };
+    try {
+      await api.courses.addUser(course.apiId, withCurrentUser({ user_id: Number(studentId) }));
+      await loadAppData();
+      return { ok: true, message: 'Амжилттай нэмлээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Оюутан нэмэхэд алдаа гарлаа.' };
     }
-
-    let added = false;
-
-    setCourses((prev) =>
-      prev.map((course) => {
-        if (course.id !== courseId) return course;
-        if (course.students.includes(studentId)) return course;
-
-        added = true;
-        return {
-          ...course,
-          students: [...course.students, studentId],
-        };
-      })
-    );
-
-    return {
-      ok: true,
-      message: added
-        ? 'Оюутан хичээлд нэмэгдлээ.'
-        : 'Энэ оюутан өмнө нь нэмэгдсэн байна.',
-    };
   };
 
-  const removeStudentFromCourse = (courseId, studentId) => {
-    setCourses((prev) =>
-      prev.map((course) =>
-        course.id === courseId
-          ? {
-              ...course,
-              students: course.students.filter((id) => id !== studentId),
-            }
-          : course
-      )
-    );
-
-    setTeams((prev) =>
-      prev.map((team) =>
-        team.courseId === courseId
-          ? {
-              ...team,
-              members: team.members.filter((id) => id !== studentId),
-            }
-          : team
-      )
-    );
+  const addTeacherToCourse = async (courseId, teacherId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    if (!course?.apiId) return { ok: false, message: 'API course биш байна.' };
+    try {
+      await api.courses.addTeacher(course.apiId, withCurrentUser({ teacher_id: Number(teacherId) }));
+      await loadAppData();
+      return { ok: true, message: 'Багшийг амжилттай нэмлээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Багш нэмэхэд алдаа гарлаа.' };
+    }
   };
 
-  const createTeam = (payload) => {
-    const team = {
-      id: uid('team'),
-      name: payload.name,
-      courseId: payload.courseId,
-      courseTitle: payload.courseTitle,
-      school: currentUser.school,
-      members: payload.members || [],
-      attendance: payload.attendance || 90,
-      teacherId: currentUser.id,
-      createdAt: new Date().toISOString(),
-    };
-
-    setTeams((prev) => [...prev, team]);
-    return team;
+  const removeStudentFromCourse = async (courseId, studentId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    if (!course?.apiId) {
+      return { ok: false, message: 'API course биш байна.' };
+    }
+    try {
+      await api.courses.deleteUser(course.apiId, studentId, withCurrentUser());
+      await loadAppData();
+      return { ok: true, message: 'Оюутан хичээлээс хасагдлаа.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Оюутан хасахад алдаа гарлаа.' };
+    }
   };
 
-  const updateTeam = (teamId, patch) => {
-    let updated = null;
+  const createTeam = async (payload) => {
+    const course = courses.find((c) => c.id === String(payload.courseId));
+    if (!course?.apiId) {
+      return { ok: false, message: 'API course биш байна.' };
+    }
+    try {
+      await api.courses.createGroup(course.apiId, withCurrentUser({ name: payload.name }));
+      await loadAppData();
+      return { ok: true, message: 'Баг амжилттай үүслээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Баг үүсгэхэд алдаа гарлаа.' };
+    }
+  };
 
-    setTeams((prev) =>
-      prev.map((team) => {
-        if (team.id !== teamId) return team;
-        updated = { ...team, ...patch };
-        return updated;
-      })
-    );
-
-    return updated;
+  const updateTeam = async (teamId, patch) => {
+    const team = teams.find((t) => t.id === String(teamId));
+    if (team?.apiId) {
+      try {
+        await apiPut(`/groups/${team.apiId}`, withCurrentUser({ name: patch.name || team.name }));
+        await loadAppData();
+        return;
+      } catch {
+        // ignore and fall through
+      }
+    }
+    setTeams((prev) => prev.map((t) => t.id === String(teamId) ? { ...t, ...patch } : t));
   };
 
   const removeMemberFromTeam = (teamId, memberId) => {
-    setTeams((prev) =>
-      prev.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              members: team.members.filter((id) => id !== memberId),
-            }
-          : team
-      )
-    );
+    setTeams((prev) => prev.map((t) => t.id === String(teamId) ? { ...t, members: (t.members || []).filter((m) => m !== String(memberId)) } : t));
   };
 
-  const deleteTeam = (teamId) => {
-    setTeams((prev) => prev.filter((team) => team.id !== teamId));
+  const deleteTeam = async (teamId) => {
+    const team = teams.find((t) => t.id === String(teamId));
+    if (team?.apiId) {
+      try {
+        await apiDelete(`/groups/${team.apiId}`, withCurrentUser());
+      } catch {
+        // ignore
+      }
+    }
+    setTeams((prev) => prev.filter((t) => t.id !== String(teamId)));
   };
 
-  const createExam = (payload) => {
-    const exam = {
-      id: uid('exam'),
-      title: payload.title,
-      courseId: payload.courseId,
-      courseTitle: payload.courseTitle,
-      duration: Number(payload.duration) || 20,
-      description: payload.description || '',
-      teacherId: currentUser.id,
-      school: currentUser.school,
-      questions: payload.questions || [],
-      createdAt: new Date().toISOString(),
-      published: true,
-    };
-
-    setExams((prev) => [...prev, exam]);
-    return exam;
+  const createExam = async (payload) => {
+    try {
+      await api.users.createMyExam(withCurrentUser({
+        course_id: Number(payload.courseId || 0),
+        name: payload.title || payload.name || '',
+        description: payload.description || '',
+        duration: Number(payload.duration || 20),
+        total_point: Number(payload.totalPoint || 0),
+        grade_point: Number(payload.gradePoint || 0),
+        open_on: payload.openOn || null,
+        end_on: payload.endOn || null,
+        close_on: payload.closeOn || null,
+        max_attempt: Number(payload.maxAttempt || 1),
+        questions: Array.isArray(payload.questions) ? payload.questions : [],
+      }));
+      await loadAppData();
+      return { ok: true, message: 'Шалгалт амжилттай нэмэгдлээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Шалгалт нэмэхэд алдаа гарлаа.' };
+    }
   };
 
   const updateExam = (examId, patch) => {
-    let updated = null;
-
-    setExams((prev) =>
-      prev.map((exam) => {
-        if (exam.id !== examId) return exam;
-        updated = { ...exam, ...patch };
-        return updated;
-      })
-    );
-
-    return updated;
+    setExams((prev) => prev.map((e) => e.id === String(examId) ? { ...e, ...patch } : e));
+    setLocalExams((prev) => prev.map((e) => e.id === String(examId) ? { ...e, ...patch } : e));
   };
 
   const deleteExam = (examId) => {
-    setExams((prev) => prev.filter((exam) => exam.id !== examId));
-    setAttempts((prev) => prev.filter((attempt) => attempt.examId !== examId));
+    setExams((prev) => prev.filter((e) => e.id !== String(examId)));
+    setLocalExams((prev) => prev.filter((e) => e.id !== String(examId)));
   };
 
   const submitExam = (examId, answers) => {
     const exam = exams.find((item) => item.id === examId);
-    const result = examScore(exam, answers);
-
+    if (!exam || !currentUser) return { ok: false, message: 'Шалгалт олдсонгүй.' };
+    const percent = exam.questions?.length ? examScore(exam.questions, answers) : 0;
     const attempt = {
-      id: uid('attempt'),
+      id: `attempt_${Date.now()}`,
       examId,
       studentId: currentUser.id,
-      answers,
-      score: result.score,
-      total: result.total,
-      percent: result.percent,
       submittedAt: new Date().toISOString(),
+      answers,
+      percent,
     };
-
-    setAttempts((prev) => {
-      const filtered = prev.filter(
-        (item) => !(item.examId === examId && item.studentId === currentUser.id)
-      );
-      return [...filtered, attempt];
-    });
-
-    return attempt;
+    setAttempts((prev) => [...prev.filter((a) => !(a.examId === examId && a.studentId === currentUser.id)), attempt]);
+    return { ok: true, attempt };
   };
 
-  const saveSettings = (next) => setSettings(next);
+  const requestSchoolRole = async ({ schoolId, roleId, description }) => {
+    try {
+      if (!schoolId || !roleId) {
+        return { ok: false, message: 'Сургууль болон эрхээ сонгоно уу.' };
+      }
+      await apiPost(`/schools/${schoolId}/requests`, withCurrentUser({ role_id: String(roleId), description: description || '' }));
+      await loadAppData();
+      return { ok: true, message: 'Хүсэлт амжилттай илгээгдлээ.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Хүсэлт илгээхэд алдаа гарлаа.' };
+    }
+  };
 
-  const studentCourses = useMemo(
-    () =>
-      currentUser?.role === 'student'
-        ? courses.filter((course) => course.students.includes(currentUser.id))
-        : [],
-    [courses, currentUser]
-  );
+  const approveSchoolRequest = async (schoolId, requestId) => {
+    try {
+      await api.schools.approveRequest(schoolId, requestId, withCurrentUser());
+      await loadAppData();
+      return { ok: true, message: 'Хүсэлтийг зөвшөөрлөө.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Зөвшөөрөхөд алдаа гарлаа.' };
+    }
+  };
 
-  const studentTeams = useMemo(
-    () =>
-      currentUser?.role === 'student'
-        ? teams.filter((team) => team.members.includes(currentUser.id))
-        : [],
-    [teams, currentUser]
-  );
-
-  const studentExams = useMemo(
-    () =>
-      currentUser?.role === 'student'
-        ? exams.filter((exam) =>
-            studentCourses.some((course) => course.id === exam.courseId)
-          )
-        : [],
-    [exams, studentCourses, currentUser]
-  );
-
-  const teacherStudents = useMemo(
-    () =>
-      currentUser?.role === 'teacher'
-        ? users.filter(
-            (user) =>
-              user.role === 'student' && user.school === currentUser.school
-          )
-        : [],
-    [users, currentUser]
-  );
-
-  const teacherTeachers = useMemo(
-    () =>
-      currentUser?.role === 'teacher'
-        ? users.filter(
-            (user) =>
-              user.role === 'teacher' && user.school === currentUser.school
-          )
-        : [],
-    [users, currentUser]
-  );
-
-  const teacherCourses = useMemo(
-    () =>
-      currentUser?.role === 'teacher'
-        ? courses.filter(
-            (course) =>
-              course.teacherId === currentUser.id ||
-              (course.coTeacherIds || []).includes(currentUser.id)
-          )
-        : [],
-    [courses, currentUser]
-  );
-
-  const teacherTeams = useMemo(
-    () =>
-      currentUser?.role === 'teacher'
-        ? teams.filter((team) => team.teacherId === currentUser.id)
-        : [],
-    [teams, currentUser]
-  );
-
-  const teacherExams = useMemo(
-    () =>
-      currentUser?.role === 'teacher'
-        ? exams.filter((exam) => exam.teacherId === currentUser.id)
-        : [],
-    [exams, currentUser]
-  );
+  const rejectSchoolRequest = async (schoolId, requestId) => {
+    try {
+      await api.schools.rejectRequest(schoolId, requestId, withCurrentUser());
+      await loadAppData();
+      return { ok: true, message: 'Хүсэлтийг татгалзлаа.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Татгалзахад алдаа гарлаа.' };
+    }
+  };
 
 
-  const schoolAdminUsers = useMemo(
-    () =>
-      currentUser?.role === 'school-admin'
-        ? users.filter(
-            (user) =>
-              user.school === currentUser.school &&
-              user.id !== currentUser.id &&
-              user.role !== 'system-admin'
-          )
-        : [],
-    [users, currentUser]
-  );
+  const removeTeacherFromCourse = async (courseId, teacherId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    if (!course?.apiId) return { ok: false, message: 'API course биш байна.' };
+    try {
+      await api.courses.removeTeacher(course.apiId, teacherId, withCurrentUser());
+      await loadAppData();
+      return { ok: true, message: 'Багшийг хичээлээс хаслаа.' };
+    } catch (error) {
+      return { ok: false, message: error.message || 'Багш хасахад алдаа гарлаа.' };
+    }
+  };
 
-  const schoolAdminCourses = useMemo(
-    () =>
-      currentUser?.role === 'school-admin'
-        ? courses.filter((course) => course.school === currentUser.school)
-        : [],
-    [courses, currentUser]
-  );
+  const getCourseTeachers = async (courseId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    const data = await api.courses.getTeachers(course?.apiId || courseId);
+    return data?.items ?? [];
+  };
 
-  const systemAdminRequests = useMemo(
-    () =>
-      roleRequests.filter(
-        (request) =>
-          request?.status === 'pending' &&
-          request.targetRole === 'school-admin'
-      ),
-    [roleRequests]
-  );
+  const getCourseUsers = async (courseId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    const data = await api.courses.getUsers(course?.apiId || courseId);
+    return data?.items ?? [];
+  };
 
-  const schoolAdminPendingUsers = useMemo(
-    () =>
-      currentUser?.role === 'school-admin'
-        ? roleRequests.filter(
-            (request) =>
-              request?.status === 'pending' &&
-              ['teacher', 'student'].includes(request.targetRole) &&
-              request.school === currentUser.school &&
-              request.email?.toLowerCase() !== currentUser.email?.toLowerCase()
-          )
-        : [],
-    [roleRequests, currentUser]
-  );
+  const getCourseUser = async (courseId, userId) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    return api.courses.getUser(course?.apiId || courseId, userId);
+  };
 
-  const myRoleRequests = useMemo(
-    () =>
-      currentUser
-        ? roleRequests.filter((request) => request.requesterId === currentUser.id)
-        : [],
-    [roleRequests, currentUser]
-  );
+  const updateCourseUser = async (courseId, userId, payload) => {
+    const course = courses.find((c) => c.id === String(courseId));
+    return api.courses.updateUser(course?.apiId || courseId, userId, withCurrentUser(payload));
+  };
 
-  const reports = useMemo(() => {
-    const students = users.filter((user) => user.role === 'student').length;
-    const teachers = users.filter((user) => user.role === 'teacher').length;
-    const admins = users.filter((user) =>
-      ['system-admin', 'school-admin'].includes(user.role)
-    ).length;
-    const systemUsers = users.filter((user) => user.role === 'system-user').length;
-    const schools = [...new Set(users.map((user) => user.school).filter(Boolean))].length;
-    const pendingCount = roleRequests.filter(
-      (request) => request?.status === 'pending'
-    ).length;
-    const perDay = [12, 18, 22, 19, 28, 25, 31, 35, 29, 38, 44, 37];
+  const getRoleById = (roleId) => api.roles.getById(roleId);
+  const createRole = (payload) => api.roles.create(withCurrentUser(payload));
+  const updateRole = (roleId, payload) => api.roles.update(roleId, withCurrentUser(payload));
+  const deleteRole = (roleId) => api.roles.delete(roleId, withCurrentUser());
 
-    const heatmap = Array.from({ length: 7 }, (_, row) =>
-      Array.from(
-        { length: 24 },
-        (_, col) => ((row * 24 + col + attempts.length + courses.length) % 5)
-      )
-    );
+  const getUserById = (userId) => api.users.getById(userId);
+  const getUserSchools = (userId) => api.users.getSchools(userId);
+  const getUserEnrolledCourses = (userId) => api.users.getEnrolledCourses(userId);
+  const getUserTeachingCourses = (userId) => api.users.getTeachingCourses(userId);
+  const getUserExams = (userId) => api.users.getExams(userId);
+  const getUserExamById = (userId, examId) => api.users.getExamById(userId, examId);
+  const createUser = (payload) => api.users.create(withCurrentUser(payload));
+  const updateCurrentUser = (payload) => api.users.updateMe(withCurrentUser(payload));
+  const deleteCurrentUser = () => api.users.deleteMe(withCurrentUser());
+  const updateMyPassword = (payload) => api.users.updateMyPassword(withCurrentUser(payload));
+  const uploadMyPicture = (payload) => api.users.uploadMyPicture(withCurrentUser(payload));
+  const getMyExams = () => api.users.getMyExams();
+  const getMyExamById = (examId) => api.users.getMyExamById(examId);
+  const submitMyExam = (examId, payload) => api.users.submitMyExam(examId, withCurrentUser(payload));
+  const updateMyExam = (examId, payload) => api.users.updateMyExam(examId, withCurrentUser(payload));
+  const getMyExamQuestions = (examId) => api.users.getMyExamQuestions(examId);
+  const updateMyExamQuestions = (examId, payload) => api.users.updateMyExamQuestions(examId, withCurrentUser(payload));
 
-    const majors = users
-      .filter((u) => u.role === 'student')
-      .reduce((acc, user) => {
-        const key = user.department || 'Тодорхойгүй';
-        acc[key] = (acc[key] || 0) + 1;
-        return acc;
-      }, {});
+  const saveSettings = () => ({ ok: true });
+  const assignSchoolAdminFromPending = ({ pendingId, schoolId }) => approveSchoolRequest(schoolId, pendingId);
+  const assignPendingUser = ({ pendingId, schoolId }) => approveSchoolRequest(schoolId, pendingId);
+  const rejectPendingUser = (requestId, schoolId = currentSchool?.id) => rejectSchoolRequest(schoolId, requestId);
+  const findStudentByCode = (code) => users.find((u) => (u.studentCode || '').toLowerCase() === (code || '').toLowerCase()) || null;
 
-    const majorBreakdown = Object.entries(majors)
-      .slice(0, 4)
-      .map(([label, value]) => ({ label, value }));
+  const studentCourses = useMemo(() => role === 'student' ? courses : [], [courses, role]);
+  const teacherCourses = useMemo(() => role === 'teacher' ? courses : [], [courses, role]);
+  const teacherStudents = useMemo(() => role === 'teacher' ? users : [], [users, role]);
+  const teacherTeachers = useMemo(() => role === 'teacher' ? teacherDirectory : [], [teacherDirectory, role]);
+  const teacherTeams = useMemo(() => role === 'teacher' ? teams : [], [teams, role]);
+  const studentTeams = useMemo(() => role === 'student' ? teams : [], [teams, role]);
+  const teacherExams = useMemo(() => role === 'teacher' ? exams : [], [exams, role]);
+  const studentExams = useMemo(() => role === 'student' ? exams : [], [exams, role]);
+  const schoolAdminUsers = useMemo(() => role === 'school-admin' ? users : [], [users, role]);
+  const schoolAdminPendingUsers = useMemo(() => schoolRequests.filter((item) => item.roleId !== ROLES.ADMIN), [schoolRequests]);
+  const systemAdminPendingUsers = useMemo(() => schoolRequests.filter((item) => item.roleId === ROLES.ADMIN), [schoolRequests]);
+  const schoolAdminCourses = useMemo(() => role === 'school-admin' ? courses : [], [courses, role]);
 
-    return {
-      user: {
-        totalUsers: users.length,
-        students,
-        teachers,
-        admins,
-        systemUsers,
-        schools,
-        pending: pendingCount,
-        trend: perDay,
-        distribution: [
-          { label: 'Шинэ хэрэглэгч', value: systemUsers },
-          { label: 'Оюутан', value: students },
-          { label: 'Багш', value: teachers },
-          { label: 'Админ', value: admins },
-        ],
-        departments: majorBreakdown.length
-          ? majorBreakdown
-          : [{ label: 'Илгээгдээгүй', value: 0 }],
-      },
-      course: {
-        totalCourses: courses.length,
-        averageStudents: courses.length
-          ? (
-              courses.reduce((sum, course) => sum + course.students.length, 0) /
-              courses.length
-            ).toFixed(1)
-          : '0.0',
-        totalTeams: teams.length,
-        totalExams: exams.length,
-        byCredit: [2, 3, 4].map((credit) => ({
-          label: `${credit} кр`,
-          value: courses.filter((c) => Number(c.credits) === credit).length,
-        })),
-        byForm: ['Лекц', 'Семинар', 'Лаборатори', 'Хосолсон'].map((type) => ({
-          label: type,
-          value: courses.filter(
-            (c) => c.classType === type || c.lessonType === type
-          ).length,
-        })),
-      },
-      activity: {
-        attempts: attempts.length,
-        averageScore: attempts.length
-          ? Math.round(
-              attempts.reduce((sum, attempt) => sum + attempt.percent, 0) /
-                attempts.length
-            )
-          : 0,
-        activeStudents: [...new Set(attempts.map((attempt) => attempt.studentId))].length,
-        completionRate: exams.length
-          ? Math.min(
-              100,
-              Math.round((attempts.length / Math.max(1, exams.length)) * 100)
-            )
-          : 0,
-        heatmap,
-        scoreTrend: [48, 52, 61, 57, 68, 74, 79],
-      },
-    };
-  }, [users, courses, teams, exams, attempts, roleRequests]);
+  const reports = useMemo(() => ({
+    user: {
+      totalUsers: users.length,
+      students: users.filter((u) => u.role === 'student').length,
+      teachers: users.filter((u) => u.role === 'teacher').length,
+      admins: users.filter((u) => u.role?.includes('admin')).length,
+      schools: schools.length,
+      pending: schoolRequests.length,
+      trend: [0, 0, 0, 0, 0, 0, 0],
+      distribution: [
+        { label: 'Оюутан', value: users.filter((u) => u.role === 'student').length },
+        { label: 'Багш', value: users.filter((u) => u.role === 'teacher').length },
+        { label: 'Админ', value: users.filter((u) => u.role?.includes('admin')).length },
+      ],
+      departments: [{ label: 'API', value: users.length }],
+    },
+    course: {
+      totalCourses: courses.length,
+      averageStudents: courses.length ? (courses.reduce((sum, c) => sum + (c.students?.length || 0), 0) / courses.length).toFixed(1) : '0.0',
+      totalTeams: teams.length,
+      totalExams: exams.length,
+      byCredit: [2, 3, 4].map((credit) => ({ label: `${credit} кр`, value: courses.filter((c) => Number(c.credits) === credit).length })),
+      byForm: ['Лекц', 'Семинар', 'Лаборатори', 'Хосолсон'].map((type) => ({ label: type, value: courses.filter((c) => c.classType === type || c.lessonType === type).length })),
+    },
+    activity: {
+      attempts: attempts.length,
+      averageScore: attempts.length ? Math.round(attempts.reduce((sum, a) => sum + a.percent, 0) / attempts.length) : 0,
+      activeStudents: new Set(attempts.map((a) => a.studentId)).size,
+      completionRate: exams.length ? Math.round((attempts.length / Math.max(1, exams.length)) * 100) : 0,
+      heatmap: Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0)),
+      scoreTrend: [0, 0, 0, 0, 0, 0, 0],
+    },
+  }), [users, schools, schoolRequests, courses, teams, exams, attempts]);
 
   const value = {
     users,
     currentUser,
+    currentSchool,
+    role,
     courses,
     teams,
     exams,
     attempts,
-    settings,
-    roleLabels,
-    availableSchools,
-    roleRequests,
-    systemAdminRequests,
-    myRoleRequests,
+    settings: {},
+    pendingUsers: schoolRequests,
+    schoolRequests,
+    systemAdminPendingUsers,
+    schools,
+    roles,
+    loading,
     registerUser,
     loginUser,
     logout,
     updateUser,
     deleteUser,
     refreshCurrentUser,
-    submitRoleRequest,
-    cancelRoleRequest,
+    requestSchoolRole,
+    approveSchoolRequest,
+    rejectSchoolRequest,
     assignSchoolAdminFromPending,
-    assignSchoolAdminToUser,
     assignPendingUser,
-    assignUserDirect,
     rejectPendingUser,
     findStudentByCode,
+    getCourseTeachers,
+    removeTeacherFromCourse,
+    getCourseUsers,
+    getCourseUser,
+    updateCourseUser,
+    getRoleById,
+    createRole,
+    updateRole,
+    deleteRole,
+    getUserById,
+    getUserSchools,
+    getUserEnrolledCourses,
+    getUserTeachingCourses,
+    getUserExams,
+    getUserExamById,
+    createUser,
+    updateCurrentUser,
+    deleteCurrentUser,
+    updateMyPassword,
+    uploadMyPicture,
+    getMyExams,
+    getMyExamById,
+    submitMyExam,
+    updateMyExam,
+    getMyExamQuestions,
+    updateMyExamQuestions,
     createCourse,
     createCourseForTeacher,
     updateCourse,

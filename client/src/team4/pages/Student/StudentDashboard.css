@@ -1,14 +1,22 @@
-.student-dashboard { display: grid; gap: 22px; }
+/* ─── Student Dashboard ─── */
+.student-dashboard { display: grid; gap: 24px; }
 .student-main-grid { align-items: start; }
 .student-list-grid { display: grid; gap: 14px; }
 .student-mini-card {
   display: block;
-  padding: 16px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #ffffff, #f6f9ff);
-  border: 1px solid #e3eaf7;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition);
 }
-.student-mini-code { color: #2563eb; font-weight: 800; margin-bottom: 6px; }
-.student-mini-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
-.student-mini-meta { color: #6b7892; font-size: 14px; }
-.student-code-box { font-size: 22px; }
+.student-mini-card:hover {
+  border-color: var(--muted-3);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.student-mini-code { color: var(--indigo); font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.student-mini-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; color: var(--ink); }
+.student-mini-meta { color: var(--muted); font-size: 13px; }
+.student-code-box { font-size: 20px; }
