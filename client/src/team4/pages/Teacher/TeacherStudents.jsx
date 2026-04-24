@@ -32,19 +32,19 @@ export default function TeacherStudents() {
 
   const selectedCourse = teacherCourses.find((course) => course.id === selectedCourseId);
 
-  const handleAssign = (userId) => {
+  const handleAssign = async (userId) => {
     if (!selectedCourseId) {
       setMessage('Эхлээд хичээлээ сонгоно уу.');
       return;
     }
     const result = userType === 'teacher'
-      ? addTeacherToCourse(selectedCourseId, userId)
-      : addStudentToCourse(selectedCourseId, userId);
-    setMessage(result.message);
+      ? await addTeacherToCourse(selectedCourseId, userId)
+      : await addStudentToCourse(selectedCourseId, userId);
+    setMessage(result?.message || (result?.ok ? 'Амжилттай нэмлээ.' : 'Алдаа гарлаа.'));
   };
 
-  const handleRemove = (courseId, studentId) => {
-    removeStudentFromCourse(courseId, studentId);
+  const handleRemove = async (courseId, studentId) => {
+    await removeStudentFromCourse(courseId, studentId);
     setMessage('Оюутан хичээлээс хасагдлаа.');
   };
 

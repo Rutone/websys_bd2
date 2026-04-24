@@ -1,8 +1,25 @@
 .team-member-picker, .teacher-team-list { display: grid; gap: 10px; }
-.teacher-check-item, .teacher-team-item { padding: 14px; border-radius: 16px; background: #f8fbff; border: 1px solid #e2eaf8; }
+.teacher-check-item, .teacher-team-item {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
 .teacher-team-item { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-.teacher-team-item span { display: block; margin-top: 6px; color: #6d7b95; }
+.teacher-team-item span { display: block; margin-top: 5px; color: var(--muted); font-size: 13px; }
 .team-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.team-tag { background: #eef4ff; color: #1f3c88; padding: 6px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
-.team-tag button { border: none; background: transparent; color: #1f3c88; font-weight: 700; }
+.team-tag {
+  background: var(--indigo-light);
+  color: var(--indigo-2);
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid rgba(67,97,238,.12);
+}
+.team-tag button { border: none; background: transparent; color: var(--indigo-2); font-weight: 800; cursor: pointer; }
 @media (max-width: 768px) { .teacher-team-item { display: grid; } }
