@@ -118,12 +118,12 @@ export const userAPI = {
   create: (userData) => api.post("/users", userData), // 3. Шинэ хэрэглэгч бүртгэх
   update: (id, data) => api.put(`/users/${id}`, data), // 4. Хэрэглэгчийн мэдээлэл засах
   delete: (id) => api.delete(`/users/${id}`), // 5. Хэрэглэгч устгах  
+  getBySchool: (schoolId) => api.get(`/users?school_id=${schoolId}`), // 6. Сургуулийн хэрэглэгчдийг харах
 };
-
 export const schoolAPI = {
   getAll: () => api.get("/schools"), // /schools -> Сургуулийн жагсаалт харах
   create: (schoolData) => api.post("/schools", schoolData), // /schools/create -> Шинэ сургууль бүртгэх
-  getOne: (id) => api.get(`/schools/${id}`), // /schools/:school_id -> Мэдээлэл харах
+  getOne: (id) => api.get(`/schools/${id}`), // /schools/:school_id -> Сургуулийн дэлгэрэнгүй мэдээлэл харах
   update: (id, data) => api.put(`/schools/${id}`, data),// /schools/:school_id/edit -> Мэдээлэл засах
   delete: (id) => api.delete(`/schools/${id}`), // Сургууль устгах
 };
