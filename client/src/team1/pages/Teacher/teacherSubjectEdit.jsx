@@ -1,277 +1,289 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Editor } from '@tinymce/tinymce-react';
+import { courseAPI, lessonAPI, userAPI, extractItem, extractItems } from '../../connections/api';
 
 const TeacherSubjectEdit = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  // --- States ---
   const [showModal, setShowModal] = useState(false);
-  
-  // Шинэ сэдвийн мэдээллийг хадгалах State
-  const [newTopic, setNewTopic] = useState({
-    week: "",
-    type: "",
-    name: ""
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [lessons, setLessons] = useState([]);
+  const [user, setUser] = useState(null); // Хэрэглэгчийн мэдээлэл
+
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    start_on: '',
+    end_on: '',
+    picture: '', 
+    category_id: 1,
+    school_id: 2,
+    priority: 1,
+    max_semester_point: 70
   });
 
+  const DEFAULT_IMAGE = "/team1/bigdata-image.png";
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!id || id.startsWith(':')) return;
+      try {
+        setInitialLoading(true);
+        // Хэрэглэгчийн мэдээллийг хамт татах
+        const [courseRes, lessonsRes, userRes] = await Promise.all([
+          courseAPI.getOne(id),
+          lessonAPI.getAll(id),
+          userAPI.getMe()
+        ]);
+
+        const courseData = extractItem(courseRes);
+        const userData = extractItem(userRes);
+        
+        setUser(userData);
+
+        if (courseData) {
+          setFormData({
+            name: courseData.name || '',
+            description: courseData.description || '',
+            start_on: courseData.start_on ? courseData.start_on.split('T')[0] : '',
+            end_on: courseData.end_on ? courseData.end_on.split('T')[0] : '',
+            picture: courseData.picture || '',
+            category_id: Number(courseData.category_id) || 1,
+            school_id: Number(courseData.school_id) || 2,
+            priority: Number(courseData.priority) || 1,
+            max_semester_point: Number(courseData.max_semester_point) || 70
+          });
+        }
+        setLessons(extractItems(lessonsRes));
+      } catch (err) {
+        console.error("Дата татахад алдаа гарлаа:", err);
+      } finally {
+        setInitialLoading(false);
+      }
+    };
+    fetchData();
+  }, [id]);
+
+  const handleUpdate = async () => {
+    try {
+      setLoading(true);
+      const payload = {
+        ...formData,
+        start_on: formData.start_on ? `${formData.start_on}T00:00:00Z` : null,
+        end_on: formData.end_on ? `${formData.end_on}T00:00:00Z` : null,
+        category_id: Number(formData.category_id),
+        school_id: Number(formData.school_id),
+        priority: Number(formData.priority),
+        max_semester_point: Number(formData.max_semester_point),
+      };
+
+      await courseAPI.put(id, payload);
+      setShowModal(true);
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || err.message || "Серверт хадгалж чадсангүй";
+      alert(`Алдаа: ${errorMessage}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (initialLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-[#f8fafc]">
+        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen bg-[#f8fafc] font-sans text-slate-900">
+    <div className="flex min-h-screen bg-[#f8fafc] font-sans text-slate-800">
       
-      {/* Sidebar */}
-      <aside className="w-64 bg-[#1e235a] text-white p-6 flex flex-col shrink-0 shadow-2xl z-20 h-[calc(180vh-32px)] ">    
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-16 h-16 bg-white rounded-2xl mb-4 flex items-center justify-center p-2 shadow-lg">
+      {/* SIDEBAR - ШИНЭЧЛЭГДСЭН */}
+      <aside className="w-64 bg-[#1e235a] text-white p-6 flex flex-col shrink-0 shadow-2xl z-20 sticky top-0 h-screen">
+        <div className="flex flex-col items-center mb-10 cursor-pointer transition-transform active:scale-95" onClick={() => navigate('/team1/home')}>
+          <div className="w-14 h-14 bg-white rounded-2xl mb-3 flex items-center justify-center p-2 shadow-lg">
              <img src="/team1/logo-must.png" alt="MUST" className="w-full object-contain" />
           </div>
-          <p className="text-center text-[10px] font-bold uppercase tracking-widest leading-tight opacity-80">
+          <p className="text-center text-[9px] font-bold uppercase tracking-widest leading-tight opacity-70">
             Шинжлэх Ухаан Технологийн Их Сургууль
           </p>
         </div>
 
-        <nav className="flex-1 space-y-3">
-          <div className="bg-blue-600/20 border-l-4 border-blue-300 p-4 rounded-r-xl flex justify-between items-center cursor-pointer text-sm font-bold">
-            <span className="flex items-center gap-3 text-blue-50">🎓 Миний хичээлүүд</span>
+        <nav className="flex-1 space-y-2">
+          {/* Миний хичээлүүд */}
+          <div onClick={() => navigate('/team1/teacher/courses')} className="bg-blue-600/20 border-l-4 border-blue-400 p-3.5 rounded-r-xl flex items-center gap-3 cursor-pointer text-xs font-bold text-blue-50 transition-all">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-blue-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.174L10.72 12.156a3.375 3.375 0 002.56 0l6.46-1.982m-16.5 0a22.5 22.5 0 0116.5 0m-16.5 0v3.447c0 1.25.717 2.38 1.84 2.871l6.932 3.037a3.375 3.375 0 002.56 0l6.932-3.037a3.375 3.375 0 001.84-2.871V10.174" />
+            </svg>
+            Миний хичээлүүд
           </div>
-          {['🏢 Ангилал', '🏛️ Сургууль', '👤 Профайл'].map((item, idx) => (
-            <div key={idx} className="p-4 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-sm text-blue-200/70 transition-all duration-300 hover:text-white">
-              {item}
-            </div>
-          ))}
+
+          {/* Ангилал */}
+          <div onClick={() => navigate('/team1/category')} className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6z" />
+            </svg>
+            Ангилал
+          </div>
+
+          {/* Сургууль */}
+          <div className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18" />
+            </svg>
+            Сургууль
+          </div>
         </nav>
       </aside>
 
-      {/* Main Container */}
+      {/* MAIN CONTENT */}
       <div className="flex-1 flex flex-col min-w-0">
-
-        {/* Header */}
-        <header className="h-16 bg-[#1e235a] flex items-center justify-end px-10 shadow-md border-b border-white/10 z-10 shrink-0">
-          <div className="flex items-center gap-8">
-            <div className="relative cursor-pointer hover:scale-110 transition-transform">
-              <img src="/team1/notification.png" alt="notification" className="w-5 h-5 brightness-0 invert opacity-100" />
+        <header className="h-14 bg-[#1e235a] flex items-center justify-end px-10 shadow-md border-b border-white/10 z-10 sticky top-0">
+          <div className="flex items-center gap-6">
+            <div className="relative cursor-pointer hover:scale-110 transition-transform p-1">
+              <img src="/team1/notification.png" alt="notification" className="w-5 h-5 brightness-0 invert opacity-80 hover:opacity-100" />
             </div>
-            
             <div className="flex items-center gap-3 pl-6 border-l border-white/10">
-              <span className="font-medium text-sm text-white/90">Золбоо Төмөрболд</span>
-              <div className="w-9 h-9 rounded-full border-2 border-white/20 overflow-hidden shadow-sm">
-                <img src="/team1/user.png" alt="User" className="w-full h-full object-cover" />
+              <div className="text-right text-white">
+                <p className="font-bold text-xs">
+                    {user ? `${user.last_name} ${user.first_name}` : "Ачаалж байна..."}
+                </p>
+                <p className="text-[10px] opacity-60">Багш</p>
+              </div>
+              <div className="w-8 h-8 rounded-full border border-white/20 overflow-hidden bg-slate-400 shadow-md">
+                <img src={user?.picture || "/team1/user.png"} alt="User" className="w-full h-full object-cover" />
               </div>
             </div>
           </div>
         </header>
 
-        {/* Content */}
-        <main className="flex-1 p-12 overflow-y-auto">
-          <h1 className="text-3xl font-black text-[#1e235a] mb-2 tracking-tight">
-            Хичээлийн мэдээлэл засах
-          </h1>
+        <main className="flex-1 py-10 px-10 overflow-y-auto">
+          <div className="w-full max-w-5xl mx-auto">
+            <div className="mb-10 flex items-center gap-4">
+              <div className="w-1.5 h-8 bg-blue-600 rounded-full shadow-sm shadow-blue-200"></div>
+              <h1 className="text-2xl font-black text-[#1e235a] uppercase tracking-tight italic">Мэдээлэл засах</h1>
+            </div>
 
-          <div className="bg-white rounded-[40px] shadow-sm p-10 max-w-5xl mx-auto mb-10 border border-slate-100">
-            <div className="flex items-start gap-8 mb-8 pb-8 border-b border-slate-50">
-              <div className="w-64">
-                <div className="rounded-3xl overflow-hidden shadow-md border border-slate-100 mb-3">
-                  <img src="/team1/web system.png" className="w-full h-44 object-cover" alt="Course" />
-                </div>
-              </div>
+            <div className="bg-white rounded-[3rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-10 mb-10 border border-slate-100/50">
               
-              <div className="flex flex-col gap-3 pt-2"> 
-                <p className="font-black text-[#1e235a] text-xs uppercase tracking-widest opacity-60">
-                  Хичээлийн зураг
-                </p>
-                <button className="bg-[#f1f5f9] text-slate-700 px-9 py-3.5 rounded-2xl font-black text-sm hover:bg-slate-200 transition-all flex items-center shadow-sm active:scale-95 w-fit">
-                   <img src="/team1/camera.png" alt="" className='w-6 h-6 mr-2' /> Зураг өөрчлөх
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-6"> 
-              <div>
-                <label className="block font-black text-[#1e235a] mb-2 text-lg tracking-tight">Хичээлийн нэр</label>
-                <input 
-                  type="text" 
-                  defaultValue="Веб систем ба технологи"
-                  className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-[24px] px-8 py-4 outline-none focus:border-blue-500 focus:bg-white transition-all font-bold text-slate-700 shadow-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block font-black text-[#1e235a] mb-2 text-lg tracking-tight">Хичээлийн товч агуулга</label>
-                <textarea 
-                  rows="4"
-                  className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-[24px] px-8 py-4 text-sm leading-relaxed outline-none focus:border-blue-500 focus:bg-white transition-all text-slate-600 font-bold shadow-sm"
-                  defaultValue="Веб системийн технологи нь интернетээр дамжуулан компьютерууд хоорондоо харилцаж, өгөгдөл солилцох боломжийг бүрдүүлдэг. Энэ хичээлээр орчин үеийн веб хөгжүүлэлтийн чиг хандлага, фрэймворкуудыг судална."
-                ></textarea>
-              </div>
-
-              <div>
-                <label className="block font-black text-[#1e235a] mb-2 text-lg tracking-tight">Хичээлийн хуваарь</label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="relative group">
-                    <img src="/team1/calendar.png" alt="" className='absolute left-6 top-1/2 -translate-y-1/2 text-xl opacity-40 group-focus-within:opacity-100 transition-opacity w-8 h-8' />
-                    <input type="text" defaultValue="2026-01-26" className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-[24px] pl-16 pr-8 py-4 font-black text-slate-600 focus:bg-white transition-all outline-none focus:border-blue-500" />
+              {/* IMAGE SECTION */}
+              <div className="flex flex-col lg:flex-row items-center lg:items-start gap-12 mb-12 pb-12 border-b border-slate-50">
+                <div className="relative group">
+                  <div className="w-full sm:w-96 aspect-video rounded-[2rem] overflow-hidden bg-slate-100 border border-slate-200 shadow-2xl transition-transform duration-500 group-hover:scale-[1.01]">
+                    <img 
+                      src={formData.picture || DEFAULT_IMAGE} 
+                      className="w-full h-full object-cover" 
+                      alt="Course" 
+                      onError={(e) => { e.target.src = DEFAULT_IMAGE; }}
+                    />
                   </div>
-                  <div className="relative group">
-                    <img src="/team1/calendar.png" alt="" className='absolute left-6 top-1/2 -translate-y-1/2 text-xl opacity-40 group-focus-within:opacity-10 transition-opacity w-8 h-8' />
-                    <input type="text" defaultValue="2026-05-30" className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-[24px] pl-16 pr-8 py-4 font-black text-slate-600 focus:bg-white transition-all outline-none focus:border-blue-500" />
+                </div>
+                <div className="flex-1 pt-4 text-center lg:text-left w-full">
+                  <h3 className="text-lg font-bold text-[#1e235a] mb-2 uppercase tracking-tighter">Хичээлийн зураг</h3>
+                  <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-6 max-w-xs leading-relaxed">Шинэ зургийн URL хаягийг доорх талбарт оруулна уу.</p>
+                  
+                  <div className="space-y-3">
+                    <label className="block font-black text-blue-600 text-[10px] uppercase tracking-widest opacity-70 ml-1 italic">Зургийн URL хаяг</label>
+                    <input 
+                      type="text" 
+                      value={formData.picture}
+                      onChange={(e) => setFormData({...formData, picture: e.target.value})}
+                      className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-2xl px-6 py-4 outline-none focus:border-blue-500/30 focus:bg-white font-medium text-slate-600 text-sm shadow-sm transition-all"
+                      placeholder="https://example.com/image.jpg"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Form Inputs */}
+              <div className="space-y-10">
+                <div className="space-y-3">
+                  <label className="block font-black text-[#1e235a] text-[11px] uppercase tracking-[0.2em] opacity-50 ml-1 italic">Хичээлийн нэр</label>
+                  <input 
+                    type="text" 
+                    value={formData.name} 
+                    onChange={(e) => setFormData({...formData, name: e.target.value})} 
+                    className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-2xl px-8 py-5 outline-none focus:border-blue-500/30 focus:bg-white font-bold text-slate-700 transition-all shadow-sm" 
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <label className="block font-black text-[#1e235a] text-[11px] uppercase tracking-[0.2em] opacity-50 ml-1 italic">Дэлгэрэнгүй тайлбар</label>
+                  <div className="rounded-[2rem] overflow-hidden border-2 border-slate-50 shadow-sm">
+                    <Editor
+                      apiKey='no-api-key'
+                      init={{ height: 400, menubar: false, branding: false, statusbar: false, plugins: 'lists link image', toolbar: 'undo redo | bold italic | alignleft aligncenter alignright | bullist numlist' }}
+                      value={formData.description}
+                      onEditorChange={(content) => setFormData(p => ({...p, description: content}))}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+                  <div className="space-y-3">
+                    <label className="block font-black text-[#1e235a] text-[11px] uppercase tracking-[0.2em] opacity-50 ml-1 italic">Эхлэх огноо</label>
+                    <input 
+                      type="date" 
+                      value={formData.start_on} 
+                      onChange={(e) => setFormData({...formData, start_on: e.target.value})} 
+                      className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-2xl px-8 py-5 font-bold text-slate-600 outline-none focus:bg-white transition-all shadow-sm" 
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <label className="block font-black text-[#1e235a] text-[11px] uppercase tracking-[0.2em] opacity-50 ml-1 italic">Дуусах огноо</label>
+                    <input 
+                      type="date" 
+                      value={formData.end_on} 
+                      onChange={(e) => setFormData({...formData, end_on: e.target.value})} 
+                      className="w-full border-2 border-slate-50 bg-[#f8fafc] rounded-2xl px-8 py-5 font-bold text-slate-600 outline-none focus:bg-white transition-all shadow-sm" 
+                    />
                   </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Сэдвийн жагсаалт */}
-          <div className="max-w-5xl mx-auto mb-10 px-2">
-            <div className="flex justify-between items-center mb-6 px-4">
-              <h2 className="text-3xl font-black text-[#1e235a] tracking-tighter">Сэдвийн жагсаалт</h2>
-              <button 
-                onClick={() => setIsModalOpen(true)} // IsModalOpen -> setIsModalOpen болгож зассан
-                className="bg-[#6366F1] text-white px-5 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-indigo-700 transition-all"
-              >
-                Сэдэв бүртгэх
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[...Array(16)].map((_, i) => (
-                <div 
-                  key={i} 
-                  className="bg-white border border-slate-200 p-5 rounded-2xl flex justify-between items-center shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition-all group"
+            <div className="flex items-center justify-between mb-24 pt-10 border-t border-slate-200/60">
+                <button 
+                    type="button" 
+                    onClick={() => navigate(-1)}
+                    className="group flex items-center gap-3 bg-white text-[#1e235a] border border-slate-200 px-10 py-4 rounded-2xl font-black shadow-sm hover:bg-slate-50 transition-all active:scale-95"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="bg-slate-50 text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600 w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black transition-colors">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <span className="text-xs font-bold text-slate-700">Долоо хоног</span>
-                  </div>
-                  <span className="text-slate-300 group-hover:text-blue-400 transition-colors"><img src="/team1/back.png" alt="" className='w-6 h-6' /></span>
-                </div>
-              ))}
+                    <span className="text-lg group-hover:-translate-x-1 transition-transform duration-300">←</span>
+                    <span className="text-[11px] uppercase tracking-[0.2em]">Буцах</span>
+                </button>
+                <button 
+                    type="button"
+                    onClick={handleUpdate} 
+                    disabled={loading}
+                    className="bg-[#3b18e3] text-white px-16 py-5 rounded-[1.5rem] font-black text-xs shadow-2xl shadow-blue-200 hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-widest active:scale-95"
+                >
+                    {loading ? "Түр хүлээнэ үү..." : "Өөрчлөлтийг хадгалах"}
+                </button>
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="max-w-5xl mx-auto flex justify-end gap-6 mt-12 mb-20">
-            <button 
-              onClick={() => navigate(-1)}
-              className="bg-slate-200 text-slate-600 px-12 py-3.5 rounded-2xl font-black text-sm hover:bg-slate-300 transition-all shadow-md"
-            >
-              Цуцлах
-            </button>
-            <button 
-              onClick={() => setShowModal(true)}
-              className="bg-[#3b18e3] text-white px-12 py-3.5 rounded-2xl font-black text-sm shadow-2xl hover:-translate-y-1 transition-all active:translate-y-0"
-            >
-              Өөрчлөлт хадгалах
-            </button>
           </div>
         </main>
       </div>
 
-      {/* Шинэ сэдэв нэмэх Модал - Бүтэн болгож шинэчилсэн */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}></div>
-          <div className="relative bg-white w-full max-w-md rounded-[32px] shadow-2xl p-10 animate-in fade-in zoom-in duration-200">
-            
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-2xl font-black text-[#1e235a] tracking-tight">Сэдэв нэмэх</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 text-2xl transition-colors">×</button>
-            </div>
-
-            <div className="space-y-6">
-              {/* Долоо хоног */}
-              <div>
-                <label className="block text-sm font-bold text-[#1e235a] mb-2  tracking-widest opacity-80">Долоо хоног</label>
-                <input 
-                  type="text" 
-                  placeholder="1-р долоо хоног"
-                  className="w-full px-5 py-4 rounded-2xl border-2 border-slate-100 bg-[#f8fafc] focus:border-blue-500 focus:bg-white outline-none font-bold text-slate-700 transition-all"
-                  onChange={(e) => setNewTopic({...newTopic, week: e.target.value})}
-                />
-              </div>
-
-              {/* Хичээлийн төрөл - Select */}
-              <div>
-                <label className="block text-sm font-bold text-[#1e235a] mb-2 tracking-widest opacity-80">Хичээлийн төрөл</label>
-                <div className="relative">
-                  <select 
-                    className="w-full px-5 py-4 rounded-2xl border-2 border-slate-100 bg-[#f8fafc] focus:border-blue-500 focus:bg-white outline-none font-bold text-slate-700 transition-all appearance-none cursor-pointer"
-                    onChange={(e) => setNewTopic({...newTopic, type: e.target.value})}
-                  >
-                    <option value="" disabled selected>Хичээлийн төрлийг сонгоно уу</option>
-                    <option value="Лекц">Лекц</option>
-                    <option value="Семинар">Семинар</option>
-                    <option value="Лаборатори">Лаборатори</option>
-                    <option value="Бие даалт">Бие даалт</option>
-                  </select>
-                  {/* Dropdown сум */}
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none">
-                    <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                  </div>
-                </div>
-              </div>
-
-              {/* Сэдвийн нэр */}
-              <div>
-                <label className="block text-sm font-bold text-[#1e235a] mb-2 tracking-widest opacity-80">Сэдвийн нэр</label>
-                <input 
-                  type="text" 
-                  placeholder="Сэдвийн нэрээ оруулна уу"
-                  className="w-full px-5 py-4 rounded-2xl border-2 border-slate-100 bg-[#f8fafc] focus:border-blue-500 focus:bg-white outline-none font-bold text-slate-700 transition-all"
-                  onChange={(e) => setNewTopic({...newTopic, name: e.target.value})}
-                />
-              </div>
-            </div>
-
-            {/* Хадгалах / Цуцлах товчнууд */}
-            <div className="flex gap-4 mt-10">
-              <button 
-                onClick={() => setIsModalOpen(false)}
-                className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-sm hover:bg-slate-200 transition-all"
-              >
-                Цуцлах
-              </button>
-              <button 
-                onClick={() => {
-                  console.log("Шинэ сэдэв:", newTopic);
-                  setIsModalOpen(false);
-                  // Энд API руу илгээх логик нэмж болно
-                }}
-                className="flex-1 py-4 bg-[#3b18e3] text-white rounded-2xl font-black text-sm shadow-xl hover:-translate-y-1 hover:shadow-2xl active:translate-y-0 transition-all"
-              >
-                
-                Хадгалах
-                
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* Амжилттай хадгаллаа Модал */}
+      {/* SUCCESS MODAL */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-[100] flex items-center justify-center p-6">
-          <div className="bg-white rounded-[40px] shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in duration-200">
-            <div className="p-16 flex flex-col items-center text-center">
-              <div className="w-20 h-20 bg-[#4caf50] rounded-full flex items-center justify-center mb-6 shadow-xl shadow-green-100">
-                 <span className="text-white text-4xl font-bold">✓</span>
-              </div>
-              <h3 className="text-3xl font-black text-[#1e235a] mb-2 tracking-tighter">
-                Амжилттай хадгалагдлаа!
-              </h3>
-              <p className="text-slate-500 text-lg mb-10 font-bold opacity-80">Хичээл амжилттай бүртгэгдлээ.</p>
-              <button 
-                onClick={() => setShowModal(false)}
-                className="w-full bg-[#3b18e3] text-white py-4 rounded-3xl font-black text-lg shadow-2xl hover:scale-105 transition-all"
-              >
-                Ойлголоо
-              </button>
-            </div>
+        <div className="fixed inset-0 bg-[#1e235a]/40 backdrop-blur-xl z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
+          <div className="bg-white rounded-[3rem] p-12 text-center max-w-sm w-full shadow-2xl animate-in zoom-in duration-300">
+            <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mb-8 text-white text-4xl mx-auto shadow-lg shadow-green-100">✓</div>
+            <h3 className="text-2xl font-black text-[#1e235a] mb-3 uppercase tracking-tight">Амжилттай!</h3>
+            <p className="text-slate-400 text-[10px] font-bold mb-10 uppercase tracking-widest leading-relaxed">Хичээлийн мэдээлэл <br /> амжилттай шинэчлэгдлээ.</p>
+            <button 
+              onClick={() => { setShowModal(false); navigate(`/team1/teacher/courses/${id}`); }} 
+              className="w-full py-5 bg-[#1e235a] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:bg-blue-900 transition-all active:scale-95"
+            >Ойлголоо</button>
           </div>
         </div>
       )}
-
     </div>
-  )
+  );
 };
 
 export default TeacherSubjectEdit;
