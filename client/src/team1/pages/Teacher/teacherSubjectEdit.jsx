@@ -101,45 +101,22 @@ const TeacherSubjectEdit = () => {
 
   return (
     <div className="flex min-h-screen bg-[#f8fafc] font-sans text-slate-800">
-      
-      {/* SIDEBAR - ШИНЭЧЛЭГДСЭН */}
       <aside className="w-64 bg-[#1e235a] text-white p-6 flex flex-col shrink-0 shadow-2xl z-20 sticky top-0 h-screen">
-        <div className="flex flex-col items-center mb-10 cursor-pointer transition-transform active:scale-95" onClick={() => navigate('/team1/home')}>
-          <div className="w-14 h-14 bg-white rounded-2xl mb-3 flex items-center justify-center p-2 shadow-lg">
+        <div className="flex flex-col items-center mb-10 transition-transform hover:scale-105 cursor-pointer" onClick={() => navigate('/team1/home')}>
+          <div className="w-16 h-16 bg-white rounded-2xl mb-4 flex items-center justify-center p-2 shadow-xl">
              <img src="/team1/logo-must.png" alt="MUST" className="w-full object-contain" />
           </div>
-          <p className="text-center text-[9px] font-bold uppercase tracking-widest leading-tight opacity-70">
+          <p className="text-center text-[10px] font-bold uppercase tracking-[0.2em] leading-tight opacity-70">
             Шинжлэх Ухаан Технологийн Их Сургууль
           </p>
         </div>
 
         <nav className="flex-1 space-y-2">
-          {/* Миний хичээлүүд */}
-          <div onClick={() => navigate('/team1/teacher/courses')} className="bg-blue-600/20 border-l-4 border-blue-400 p-3.5 rounded-r-xl flex items-center gap-3 cursor-pointer text-xs font-bold text-blue-50 transition-all">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-blue-400">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.174L10.72 12.156a3.375 3.375 0 002.56 0l6.46-1.982m-16.5 0a22.5 22.5 0 0116.5 0m-16.5 0v3.447c0 1.25.717 2.38 1.84 2.871l6.932 3.037a3.375 3.375 0 002.56 0l6.932-3.037a3.375 3.375 0 001.84-2.871V10.174" />
-            </svg>
-            Миний хичээлүүд
-          </div>
-
-          {/* Ангилал */}
-          <div onClick={() => navigate('/team1/category')} className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6z" />
-            </svg>
-            Ангилал
-          </div>
-
-          {/* Сургууль */}
-          <div className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18" />
-            </svg>
-            Сургууль
-          </div>
+          <SidebarItem icon={<CapIcon />} label="Миний хичээлүүд" active onClick={() => navigate('/team1/teacher/courses')} />
+          <SidebarItem icon={<CategoryIcon />} label="Ангилал" onClick={() => navigate('/team1/category')} />
+          <SidebarItem icon={<SchoolIcon />} label="Сургууль" onClick={() => navigate('/team1/school')}/>
         </nav>
       </aside>
-
       {/* MAIN CONTENT */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 bg-[#1e235a] flex items-center justify-end px-10 shadow-md border-b border-white/10 z-10 sticky top-0">
@@ -285,5 +262,23 @@ const TeacherSubjectEdit = () => {
     </div>
   );
 };
+const SidebarItem = ({ icon, label, active, onClick }) => (
+    <div onClick={onClick} className={`p-4 rounded-2xl cursor-pointer flex items-center gap-4 text-xs font-bold transition-all duration-300 group ${active ? 'bg-blue-600/20 border-l-4 border-blue-400 text-blue-50' : 'text-blue-200/60 hover:bg-white/10 hover:text-white'}`}>
+        <span className={`${active ? 'text-blue-400' : 'text-blue-200/40 group-hover:text-white'} transition-colors`}>{icon}</span>
+        {label}
+    </div>
+);
+const TabButton = ({ active, onClick, icon, label }) => (
+  <button onClick={onClick} className={`flex items-center gap-3 px-10 py-4 rounded-2xl text-[10px] font-black uppercase transition-all shadow-sm ${active ? 'bg-[#3b18e3] text-white shadow-blue-200 scale-105' : 'bg-white text-slate-400 hover:bg-slate-50'}`}>
+    {icon} {label}
+  </button>
+);
+
+const CapIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 14l9-5-9-5-9 5 9 5zM12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" /></svg>;
+const CategoryIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>;
+const SchoolIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>;
+const VideoIcon = ({size=20, className}) => <svg className={className} style={{width: size, height: size}} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>;
+const TextIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h7" /></svg>;
+const FileIcon = ({size=20, className}) => <svg className={className} style={{width: size, height: size}} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>;
 
 export default TeacherSubjectEdit;

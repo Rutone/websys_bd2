@@ -22,7 +22,6 @@ const TeacherPage = () => {
     has_submission: 0
   });
 
-  // Default зураг (URL ажиллахгүй эсвэл хоосон үед)
   const DEFAULT_BANNER = "/team1/bigdata-image.png";
 
   const fetchCourseData = async () => {
@@ -99,24 +98,9 @@ const TeacherPage = () => {
           <p className="text-center text-[9px] font-bold uppercase tracking-widest leading-tight opacity-70">Шинжлэх Ухаан Технологийн Их Сургууль</p>
         </div>
         <nav className="flex-1 space-y-2">
-          <div onClick={() => navigate('/team1/teacher/courses')} className="bg-blue-600/20 border-l-4 border-blue-400 p-3.5 rounded-r-xl flex items-center gap-3 cursor-pointer text-xs font-bold text-blue-50 transition-all">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-blue-400">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.174L10.72 12.156a3.375 3.375 0 002.56 0l6.46-1.982m-16.5 0a22.5 22.5 0 0116.5 0m-16.5 0v3.447c0 1.25.717 2.38 1.84 2.871l6.932 3.037a3.375 3.375 0 002.56 0l6.932-3.037a3.375 3.375 0 001.84-2.871V10.174" />
-            </svg>
-            Миний хичээлүүд
-          </div>
-          <div onClick={() => navigate('/team1/category')} className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6z" />
-            </svg>
-            Ангилал
-          </div>
-          <div className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 group-hover:text-white transition-colors">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18" />
-            </svg>
-            Сургууль
-          </div>
+          <SidebarItem icon={<CapIcon />} label="Миний хичээлүүд" active onClick={() => navigate('/team1/teacher/courses')} />
+          <SidebarItem icon={<CategoryIcon />} label="Ангилал" onClick={() => navigate('/team1/category')} />
+          <SidebarItem icon={<SchoolIcon />} label="Сургууль" />
         </nav>
       </aside>
 
@@ -142,44 +126,40 @@ const TeacherPage = () => {
           <div className="mb-8 flex items-center justify-between">
              <div className="flex items-center gap-3">
                 <div className="w-1.5 h-7 bg-blue-600 rounded-full"></div>
-                <h1 className="text-2xl font-black text-[#1e235a] tracking-tight uppercase italic">Хичээлийн удирдлага</h1>
+                <h1 className="text-xl font-black text-[#1e235a] tracking-tight uppercase italic">Хичээлийн удирдлага</h1>
              </div>
              <div className="flex gap-3">
-                <button onClick={() => setShowModal(true)} className="bg-[#3b18e3] text-white px-8 py-3.5 rounded-2xl font-black text-[10px] uppercase shadow-lg shadow-blue-200 hover:scale-105 transition-all active:scale-95 tracking-widest">+ Шинэ агуулга нэмэх</button>
-                <button onClick={() => navigate(`/team1/teacher/courses/${id}/edit`)} className="bg-white border border-slate-200 px-6 py-3.5 rounded-2xl text-[10px] font-black text-slate-500 shadow-sm hover:bg-blue-50 transition-all uppercase tracking-widest flex items-center gap-2"><img src="/team1/edit.png" alt="edit" className="w-3.5 h-3.5" /> Засах</button>
+                <button onClick={() => setShowModal(true)} className="bg-[#3b18e3] text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase shadow-lg shadow-blue-200 hover:scale-105 transition-all active:scale-95 tracking-wider">+ Шинэ агуулга</button>
+                <button onClick={() => navigate(`/team1/teacher/courses/${id}/edit`)} className="bg-white border border-slate-200 px-5 py-3 rounded-2xl text-xs font-bold text-slate-500 shadow-sm hover:bg-blue-50 transition-all uppercase tracking-wider flex items-center gap-2"><img src="/team1/edit.png" alt="edit" className="w-3.5 h-3.5" /> Засах</button>
              </div>
           </div>
 
-          {/* COURSE BANNER CARD (URL BASED) */}
+          {/* COURSE BANNER CARD */}
           <div className="bg-white rounded-[2rem] shadow-lg flex overflow-hidden mb-8 border border-slate-100 relative">
             <div className="w-1/3 min-h-[220px] relative bg-[#1e235a] flex items-center overflow-hidden">
               <img 
-                // Энд API-аас ирсэн URL-г шууд ашиглаж байна
                 src={course.picture || DEFAULT_BANNER} 
                 alt={course.name} 
                 className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
-                onError={(e) => { 
-                    e.target.onerror = null; 
-                    e.target.src = DEFAULT_BANNER; 
-                }} 
+                onError={(e) => { e.target.onerror = null; e.target.src = DEFAULT_BANNER; }} 
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#1e235a]/50 to-transparent z-10"></div>
-              <div className="absolute bottom-4 left-4 bg-blue-600/90 backdrop-blur-sm px-3 py-1 rounded-lg text-[8px] text-white uppercase font-black tracking-widest z-20">ID: {course.id}</div>
+              <div className="absolute bottom-4 left-4 bg-blue-600/90 backdrop-blur-sm px-2 py-1 rounded-lg text-[10px] text-white uppercase font-bold tracking-widest z-20">ID: {course.id}</div>
             </div>
 
             <div className="w-2/3 p-10 flex flex-col justify-center bg-white relative">
-              <h2 className="text-2xl font-black text-[#1e235a] mb-4 tracking-tighter leading-tight uppercase">{course.name}</h2>
-              <div className="flex gap-8 text-[11px] text-slate-500 mb-8 font-bold uppercase tracking-wider">
-                <div className="flex items-center gap-2"><img src="/team1/calendar.png" alt="cal" className="w-4 h-4 opacity-40"/><span>{new Date(course.start_on).toLocaleDateString()} - {new Date(course.end_on).toLocaleDateString()}</span></div>
-                <div className="flex items-center gap-2 text-blue-600"><img src="/team1/sunny-day.png" alt="time" className="w-4 h-4"/><span>Кредит: {course.credits || 3}</span></div>
+              <h2 className="text-xl font-black text-[#1e235a] mb-3 tracking-tighter leading-tight uppercase">{course.name}</h2>
+              <div className="flex gap-6 text-xs text-slate-500 mb-6 font-bold uppercase tracking-wide">
+                <div className="flex items-center gap-2"><img src="/team1/calendar.png" alt="cal" className="w-3.5 h-3.5 opacity-40"/><span>{new Date(course.start_on).toLocaleDateString()} - {new Date(course.end_on).toLocaleDateString()}</span></div>
+                <div className="flex items-center gap-2 text-blue-600"><img src="/team1/sunny-day.png" alt="time" className="w-3.5 h-3.5"/><span>Кредит: {course.credits || 3}</span></div>
               </div>
 
               <div className="w-full bg-slate-50 p-4 rounded-xl border border-slate-100">
                 <div className="flex justify-between items-end mb-2">
-                   <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest">Сургалтын явц</span>
+                   <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Сургалтын явц</span>
                    <span className="text-xs font-black text-slate-700">{progressPercent}%</span>
                 </div>
-                <div className="w-full h-2 bg-white rounded-full p-[1.5px] shadow-inner">
+                <div className="w-full h-1.5 bg-white rounded-full p-[1px] shadow-inner">
                   <div className="h-full bg-gradient-to-r from-blue-600 to-indigo-400 rounded-full transition-all duration-1000" style={{ width: `${progressPercent}%` }}></div>
                 </div>
               </div>
@@ -187,9 +167,9 @@ const TeacherPage = () => {
           </div>
 
           {/* ТОҮЧ АГУУЛГА */}
-          <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100 mb-8">
-            <h3 className="text-sm font-black text-[#1e235a] mb-4 uppercase tracking-wider flex items-center gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-blue-600">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 mb-8">
+            <h3 className="text-xs font-black text-[#1e235a] mb-3 uppercase tracking-wider flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-blue-600">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
               </svg>
               Товч агуулга
@@ -199,51 +179,33 @@ const TeacherPage = () => {
 
           {/* LESSONS LIST */}
           <section className="mb-16">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
               {lessons.map((lesson, index) => {
                 const uniqueKey = lesson.id || `lesson-${index}`;
                 const isExpanded = expandedId === uniqueKey;
                 return (
-                  <div key={uniqueKey} className={`group bg-white border transition-all duration-300 ${isExpanded ? 'rounded-[1.5rem] border-blue-200 shadow-lg' : 'rounded-[1.5rem] border-slate-100 shadow-sm hover:border-blue-100'}`}>
-                    <div onClick={() => setExpandedId(isExpanded ? null : uniqueKey)} className="p-5 flex items-center gap-5 cursor-pointer relative">
+                  <div key={uniqueKey} className={`group bg-white border transition-all duration-300 ${isExpanded ? 'rounded-3xl border-blue-200 shadow-lg' : 'rounded-3xl border-slate-100 shadow-sm hover:border-blue-100'}`}>
+                    <div onClick={() => setExpandedId(isExpanded ? null : uniqueKey)} className="p-4 flex items-center gap-4 cursor-pointer relative">
                       <div className="shrink-0">
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-colors ${isExpanded ? 'bg-[#1e235a] text-white' : 'bg-slate-50 text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600'}`}>
-                          <span className="text-xl font-black italic">{lesson.priority}</span>
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${isExpanded ? 'bg-[#1e235a] text-white' : 'bg-slate-50 text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600'}`}>
+                          <span className="text-lg font-black italic">{lesson.priority}</span>
                         </div>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-black text-blue-500 uppercase tracking-[0.15em] mb-1">Долоо хоног</p>
-                        <h4 className={`text-sm font-bold leading-tight transition-colors ${isExpanded ? 'text-[#1e235a]' : 'text-slate-600 group-hover:text-[#1e235a]'}`}>{lesson.name}</h4>
+                        <p className="text-[10px] font-bold text-blue-500 uppercase tracking-wider mb-0.5">Долоо хоног</p>
+                        <h4 className={`text-xs font-bold leading-tight transition-colors ${isExpanded ? 'text-[#1e235a]' : 'text-slate-600 group-hover:text-[#1e235a]'}`}>{lesson.name}</h4>
                       </div>
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${isExpanded ? 'bg-blue-50 text-blue-600 rotate-180' : 'bg-slate-50 text-slate-300'}`}><span className="text-[10px]">▼</span></div>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${isExpanded ? 'bg-blue-50 text-blue-600 rotate-180' : 'bg-slate-50 text-slate-300'}`}><span className="text-[8px]">▼</span></div>
                     </div>
                     
                     <div className={`overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
-                      <div className="px-6 pb-8">
-                        <div className="h-px bg-slate-50 mb-6"></div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <button className="flex items-center gap-3 p-3.5 rounded-xl transition-colors border border-transparent bg-blue-50 text-blue-600 hover:border-blue-200">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
-                            <span className="text-[10px] font-black uppercase tracking-wider">Лекц</span>
-                          </button>
-                          <button className="flex items-center gap-3 p-3.5 rounded-xl transition-colors border border-transparent bg-purple-50 text-purple-600 hover:border-purple-200">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
-                            <span className="text-[10px] font-black uppercase tracking-wider">Семинар</span>
-                          </button>
-                          {/* Шинэчлэгдсэн Лаб Икон */}
-                          <button className="flex items-center gap-3 p-3.5 rounded-xl transition-colors border border-transparent bg-emerald-50 text-emerald-600 hover:border-emerald-200">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z" />
-                            </svg>
-                            <span className="text-[10px] font-black uppercase tracking-wider">Лаб</span>
-                          </button>
-                          {/* Шинэчлэгдсэн Даалгавар Икон */}
-                          <button className="flex items-center gap-3 p-3.5 rounded-xl transition-colors border border-transparent bg-rose-50 text-rose-600 hover:border-rose-200">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .415.162.798.425 1.082.263.285.62.463 1.014.463h3.75c.393 0 .75-.178 1.013-.463.264-.284.426-.667.426-1.082 0-.231-.035-.454-.1-.664m-5.801 0A2.251 2.251 0 0113.5 2.25H15c1.03 0 1.9.732 2.112 1.704m-4.612 0a2.25 2.25 0 004.612 0M4.5 18a2.25 2.25 0 002.25 2.25h1.312m-1.312-1.312h1.312" />
-                            </svg>
-                            <span className="text-[10px] font-black uppercase tracking-wider">Даалгавар</span>
-                          </button>
+                      <div className="px-5 pb-6">
+                        <div className="h-px bg-slate-50 mb-4"></div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <LessonActionBtn color="blue" label="Лекц" icon={<PlayIcon />} />
+                          <LessonActionBtn color="purple" label="Семинар" icon={<ChatIcon />} />
+                          <LessonActionBtn color="emerald" label="Лаб" icon={<LabIcon />} />
+                          <LessonActionBtn color="rose" label="Даалгавар" icon={<TaskIcon />} />
                         </div>
                       </div>
                     </div>
@@ -253,21 +215,24 @@ const TeacherPage = () => {
             </div>
           </section>
 
-          <button onClick={() => navigate(-1)} className="group flex items-center gap-4 bg-white border border-slate-200 px-10 py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] text-[#1e235a] shadow-sm hover:bg-slate-50 transition-all"><span className="group-hover:-translate-x-2 transition-transform">←</span> Буцах</button>
+          <button onClick={() => navigate(-1)} className="group flex items-center gap-3 bg-white border border-slate-200 px-8 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider text-[#1e235a] shadow-sm hover:bg-slate-50 transition-all"><span className="group-hover:-translate-x-1 transition-transform">←</span> Буцах</button>
         </main>
       </div>
 
       {/* MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-100 flex items-center justify-center bg-[#1e235a]/40 backdrop-blur-md p-6">
-          <div className="bg-white rounded-[3.5rem] p-12 max-w-xl w-full shadow-2xl border border-white relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-600 to-indigo-400"></div>
-            <h2 className="text-3xl font-black text-[#1e235a] mb-10 uppercase italic tracking-tighter text-center">Шинэ агуулга бүртгэх</h2>
-            <div className="space-y-6">
-              <div><label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block italic">Хэддүгээр долоо хоног вэ?</label><input type="number" className="w-full bg-slate-50 p-5 rounded-2xl border-2 border-transparent focus:border-blue-600 outline-none font-bold text-sm shadow-inner transition-all" value={lessonForm.priority} onChange={(e) => setLessonForm({...lessonForm, priority: e.target.value})} /></div>
-              <div><label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block italic">Сэдвийн нэр</label><input className="w-full bg-slate-50 p-5 rounded-2xl border-2 border-transparent focus:border-blue-600 outline-none font-bold text-sm shadow-inner transition-all" placeholder="Жишээ: React Hooks" value={lessonForm.name} onChange={(e) => setLessonForm({...lessonForm, name: e.target.value})} /></div>
-              <div><label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block italic">Товч агуулга</label><textarea className="w-full bg-slate-50 p-5 rounded-2xl border-2 border-transparent focus:border-blue-600 outline-none font-bold text-sm h-32 shadow-inner resize-none transition-all" placeholder="Үндсэн агуулга..." value={lessonForm.content} onChange={(e) => setLessonForm({...lessonForm, content: e.target.value})} /></div>
-              <div className="flex gap-4 pt-8"><button onClick={() => setShowModal(false)} className="flex-1 py-5 bg-slate-100 text-slate-500 rounded-[2.5rem] font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Цуцлах</button><button onClick={handleSaveLesson} className="flex-1 py-5 bg-[#3b18e3] text-white rounded-[2.5rem] font-black text-[10px] uppercase tracking-widest shadow-xl shadow-blue-200 hover:scale-105 transition-all">Хадгалах</button></div>
+          <div className="bg-white rounded-[3rem] p-10 max-w-lg w-full shadow-2xl border border-white relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-600 to-indigo-400"></div>
+            <h2 className="text-2xl font-black text-[#1e235a] mb-8 uppercase italic tracking-tighter text-center">Шинэ агуулга</h2>
+            <div className="space-y-5">
+              <ModalInput label="Хэддүгээр долоо хоног?" type="number" value={lessonForm.priority} onChange={(e) => setLessonForm({...lessonForm, priority: e.target.value})} />
+              <ModalInput label="Сэдвийн нэр" placeholder="Жишээ: React Hooks" value={lessonForm.name} onChange={(e) => setLessonForm({...lessonForm, name: e.target.value})} />
+              <ModalInput label="Товч агуулга" isTextArea placeholder="Үндсэн агуулга..." value={lessonForm.content} onChange={(e) => setLessonForm({...lessonForm, content: e.target.value})} />
+              <div className="flex gap-4 pt-6">
+                <button onClick={() => setShowModal(false)} className="flex-1 py-4 bg-slate-100 text-slate-500 rounded-2xl font-bold text-xs uppercase tracking-wider hover:bg-slate-200 transition-all">Цуцлах</button>
+                <button onClick={handleSaveLesson} className="flex-1 py-4 bg-[#3b18e3] text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-xl shadow-blue-200 hover:scale-105 transition-all">Хадгалах</button>
+              </div>
             </div>
           </div>
         </div>
@@ -275,5 +240,49 @@ const TeacherPage = () => {
     </div>
   );
 };
+
+/* --- ТУСЛАХ КОМПОНЕНТУУД --- */
+
+const LessonActionBtn = ({ color, label, icon }) => {
+    const colors = {
+        blue: "bg-blue-50 text-blue-600 hover:border-blue-200",
+        purple: "bg-purple-50 text-purple-600 hover:border-purple-200",
+        emerald: "bg-emerald-50 text-emerald-600 hover:border-emerald-200",
+        rose: "bg-rose-50 text-rose-600 hover:border-rose-200"
+    };
+    return (
+        <button className={`flex items-center gap-2 p-3 rounded-xl transition-colors border border-transparent ${colors[color]}`}>
+            {icon}
+            <span className="text-[11px] font-bold uppercase tracking-wide">{label}</span>
+        </button>
+    );
+};
+
+const ModalInput = ({ label, isTextArea, ...props }) => (
+    <div>
+        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block italic">{label}</label>
+        {isTextArea ? (
+            <textarea className="w-full bg-slate-50 p-4 rounded-xl border-2 border-transparent focus:border-blue-600 outline-none font-medium text-sm h-28 shadow-inner resize-none transition-all" {...props} />
+        ) : (
+            <input className="w-full bg-slate-50 p-4 rounded-xl border-2 border-transparent focus:border-blue-600 outline-none font-bold text-sm shadow-inner transition-all" {...props} />
+        )}
+    </div>
+);
+
+const SidebarItem = ({ icon, label, active, onClick }) => (
+    <div onClick={onClick} className={`p-3.5 rounded-xl cursor-pointer flex items-center gap-3 text-xs font-bold transition-all duration-300 group ${active ? 'bg-blue-600/20 border-l-4 border-blue-400 text-blue-50' : 'text-blue-200/60 hover:bg-white/10 hover:text-white'}`}>
+        <span className={`${active ? 'text-blue-400' : 'text-blue-200/40 group-hover:text-white'}`}>{icon}</span>
+        {label}
+    </div>
+);
+
+/* --- ICON-УУД --- */
+const CapIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 14l9-5-9-5-9 5 9 5zM12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" /></svg>;
+const CategoryIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>;
+const SchoolIcon = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>;
+const PlayIcon = () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
+const ChatIcon = () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>;
+const LabIcon = () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.691.34a6 6 0 01-3.86.517l-2.387-.477a2 2 0 00-1.022.547l-1.162 1.162a1 1 0 00.707 1.707h15.056a1 1 0 00.707-1.707l-1.162-1.162zM12 7V4m0 0L9 7m3-3l3 7" /></svg>;
+const TaskIcon = () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>;
 
 export default TeacherPage;
