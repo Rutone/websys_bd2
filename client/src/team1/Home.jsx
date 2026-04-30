@@ -16,6 +16,11 @@ export default function Home() {
       setIsLoginOpen(!isLoginOpen);
     }
   };
+  {user?.role !== "student" && (
+  <Link to="/team1/report">
+    Тайлан
+  </Link>
+)}
 
   const getHeaderContent = () => {
     if (!user || user.id === 0) {
@@ -120,9 +125,37 @@ export default function Home() {
                        </div>
                        <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">Сургуулийн жагсаалт</h3>
                        <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">Бүртгэлтэй байгаа бүх сургуулийн жагсаалт, ерөнхий мэдээллийг харах.</p>
-                    </Link>
-                   </>
+                    </Link> 
+                    {/* КАРТ 3 — REPORT */}
+<Link to="/team1/report" className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col h-full">
+  <div className="text-slate-400 group-hover:text-indigo-600 transition-colors mb-6">
+    <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 17v-6m4 6V7m4 10V11M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />
+    </svg>
+  </div>
+  <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">
+    Тайлан
+  </h3>
+  <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">
+    Тайлангийн хэсэг.
+  </p>
+</Link>
+
+<Link to="/team1/course-report" className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col h-full">
+  <div className="text-slate-400 group-hover:text-indigo-600 transition-colors mb-6">
+    📚
+  </div>
+  <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">
+    Хичээлийн тайлан
+  </h3>
+  <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">
+    Хичээл тус бүрийн дүн, ирц, сурагчийн тоо болон төлөвийн тайлан.
+  </p>
+</Link>
+                   </>  
+                   
                  ) : (
+                  
                    <div className="col-span-full text-center py-20 px-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
                       <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
                         <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
