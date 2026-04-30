@@ -12,7 +12,7 @@ export const fetchData = async (url, options = {}) => {
     try { data = JSON.parse(options.body); } catch(e) { data = options.body; }
   }
 
-  // Манай ухаалаг api-г дуудах
+
   return await api[method.toLowerCase()](path, data);
 };
 

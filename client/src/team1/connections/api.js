@@ -1,6 +1,6 @@
 export const BASE_URL = "https://todu.mn/bs/lms/v1";
 
-// 1. ТОКЕН УНШИХ (LocalStorage-оос цэвэрлэж авах)
+// 1. ТОКЕН УНШИХ
 function getToken() {
   const rawToken = localStorage.getItem("access_token");
   if (!rawToken) return "";
@@ -11,7 +11,7 @@ function getToken() {
   return trimmed;
 }
 
-// 2. ӨГӨГДӨЛ ЦЭВЭРЛЭХ (Backend-ийн шаардлагаар current_user-ийг устгах)
+// 2. ХЭРЭГЦЭЭГҮЙ ӨГӨГДӨЛ ЦЭВЭРЛЭХ (API-д current_user явуулахгүй байх)
 function stripCurrentUser(value) {
   if (Array.isArray(value)) return value.map(stripCurrentUser);
   if (value && typeof value === "object") {
@@ -33,14 +33,9 @@ function createHeaders(hasBody, token = getToken()) {
 }
 
 async function parsePayload(response) {
-  try {
-    return await response.json();
-  } catch (e) {
-    return null;
-  }
+  try { return await response.json(); } catch (e) { return null; }
 }
 
-// 4. ТУСЛАХ ФУНКЦУУД (Алдаа заагаад байсан extractItems энд байна)
 export function extractItems(payload) {
   if (!payload) return [];
   if (Array.isArray(payload)) return payload;
@@ -53,7 +48,7 @@ export function extractItem(payload) {
   return payload.item || payload.result || payload;
 }
 
-// 5. ҮНДСЭН FETCH ЛОГИК
+// 4. ҮНДСЭН FETCH ЛОГИК
 export async function authFetch(path, init = {}) {
   const method = init.method || "GET";
   const body = init.body;
@@ -68,7 +63,7 @@ export async function authFetch(path, init = {}) {
   return response;
 }
 
-// 6. УХААЛАГ REQUEST (Login-ийг замаас нь барьж хадгалах)
+// 5. УХААЛАГ REQUEST
 async function request(method, path, data) {
   const sanitizedBody = data !== undefined ? JSON.stringify(stripCurrentUser(data)) : undefined;
   
@@ -76,22 +71,16 @@ async function request(method, path, data) {
     const response = await authFetch(path, { method, body: sanitizedBody });
     const payload = await parsePayload(response);
 
-    // --- LOGIN INTERCEPTOR ---
-    // Login.jsx-ийг засахгүйгээр токеныг энд барьж авч хадгална
     if (path.includes("/token/email") && response.ok && payload) {
       const token = payload.access_token || payload.token;
       if (token) {
-        console.log("🔑 Токен системд баригдлаа. Хадгалж байна...");
         localStorage.setItem("access_token", token);
         if (payload.refresh_token) localStorage.setItem("refresh_token", payload.refresh_token);
       }
     }
 
-    // --- ERROR PROTECTION ---
     if (!response.ok) {
-      if (path.includes("/users/me")) {
-        return { id: 0, name: "Guest", role: "guest" }; // UserContext нураахгүй
-      }
+      if (path.includes("/users/me")) return { id: 0, name: "Guest", role: "guest" };
       throw new Error(payload?.message || `Request failed: ${response.status}`);
     }
 
@@ -102,7 +91,6 @@ async function request(method, path, data) {
   }
 }
 
-// 7. API ОБЪЕКТУУД
 const api = {
   get: (path) => request("GET", path),
   post: (path, data) => request("POST", path, data),
@@ -110,22 +98,27 @@ const api = {
   delete: (path, data) => request("DELETE", path, data),
 };
 
+// -----------------------------------------------------------
+// API ОБЪЕКТУУД
+// -----------------------------------------------------------
+
 export const userAPI = {
   login: (credentials) => api.post("/token/email", credentials),
   getMe: () => api.get("/users/me"), 
-  getAll: () => api.get("/users"), // 1. Хэрэглэгчдийг жагсаалтаар харах
-  getOne: (id) => api.get(`/users/${id}`), // 2. Хэрэглэгчийн мэдээлэл харах
-  create: (userData) => api.post("/users", userData), // 3. Шинэ хэрэглэгч бүртгэх
-  update: (id, data) => api.put(`/users/${id}`, data), // 4. Хэрэглэгчийн мэдээлэл засах
-  delete: (id) => api.delete(`/users/${id}`), // 5. Хэрэглэгч устгах  
+  getAll: () => api.get("/users"),
+  getOne: (id) => api.get(`/users/${id}`),
+  create: (userData) => api.post("/users", userData),
+  update: (id, data) => api.put(`/users/${id}`, data),
+  delete: (id) => api.delete(`/users/${id}`),
+  getBySchool: (schoolId) => api.get(`/users?school_id=${schoolId}`),
 };
 
 export const schoolAPI = {
-  getAll: () => api.get("/schools"), // /schools -> Сургуулийн жагсаалт харах
-  create: (schoolData) => api.post("/schools", schoolData), // /schools/create -> Шинэ сургууль бүртгэх
-  getOne: (id) => api.get(`/schools/${id}`), // /schools/:school_id -> Мэдээлэл харах
-  update: (id, data) => api.put(`/schools/${id}`, data),// /schools/:school_id/edit -> Мэдээлэл засах
-  delete: (id) => api.delete(`/schools/${id}`), // Сургууль устгах
+  getAll: () => api.get("/schools"),
+  create: (schoolData) => api.post("/schools", schoolData),
+  getOne: (id) => api.get(`/schools/${id}`),
+  update: (id, data) => api.put(`/schools/${id}`, data),
+  delete: (id) => api.delete(`/schools/${id}`),
 };
 
 export const categoryAPI = {
@@ -137,10 +130,17 @@ export const courseAPI = {
   getAll: () => api.get("/courses"),
   getOne: (id) => api.get(`/courses/${id}`),
   getBySchool: (id) => api.get(`/schools/${id}/courses`),
+  create: (schoolId, data) => api.post(`/schools/${schoolId}/courses`, data),
+  // ЭНД PUT БОЛОН UPDATE-ИЙГ ИЖИЛ БОЛГОЛОО
+  update: (id, data) => api.put(`/courses/${id}`, data),
+  put: (id, data) => api.put(`/courses/${id}`, data), 
+  delete: (id) => api.delete(`/courses/${id}`),
 };
 
 export const lessonAPI = {
   getAll: (courseId) => api.get(`/courses/${courseId}/lessons`),
+  // ЭНЭ ФУНКЦ ТАНД ДУТУУ БАЙСАН:
+  create: (courseId, data) => api.post(`/courses/${courseId}/lessons`, data),
 };
 
 export const requestAPI = {
@@ -148,14 +148,6 @@ export const requestAPI = {
   createBySchool: (schoolId, data) => api.post(`/schools/${schoolId}/requests`, data),
   approveSchoolRequest: (id) => api.post(`/school-requests/${id}/approve`, {}),
   rejectSchoolRequest: (id, data) => api.post(`/school-requests/${id}/reject`, data || {}),
-};
-
-export const lessonTypeAPI = {
-  getAll: () => api.get("/lesson-types"),
-};
-
-export const roleAPI = {
-  getAll: () => api.get("/roles"),
 };
 
 export default api;
