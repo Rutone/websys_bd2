@@ -1,115 +1,165 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
-import './TeacherExams.css';
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { FiArrowLeft, FiSearch, FiUsers } from "react-icons/fi";
+import { apiGet, parseField } from "../../utils/api";
+import { useToast } from "../../components/ui/Toast";
+import { Input } from "../../components/ui/Input";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import {
+  Card, CardHeader, CardTitle, CardDescription, CardContent,
+} from "../../components/ui/Card";
+import {
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+} from "../../components/ui/Table";
 
-const emptyQuestion = () => ({ id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, text: '', type: 'tf', options: [''], answer: 'true' });
+const COURSE_USERS_LIMIT = 10000;
 
-export default function TeacherExamForm() {
-  const { examId } = useParams();
+export default function GroupUserList() {
+  const { course_id, group_id } = useParams();
   const navigate = useNavigate();
-  const { teacherExams, teacherCourses, createExam, updateExam } = useApp();
-  const editingExam = useMemo(() => teacherExams.find((exam) => exam.id === examId), [teacherExams, examId]);
-  const [form, setForm] = useState({ title: '', courseId: '', duration: 20, description: '', questions: [emptyQuestion()] });
-  const [message, setMessage] = useState('');
+  const toast = useToast();
+
+  const [users, setUsers] = useState([]);
+  const [groupInfo, setGroupInfo] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (!examId) {
-      setForm({ title: '', courseId: '', duration: 20, description: '', questions: [emptyQuestion()] });
-      return;
+    async function load() {
+      try {
+        setLoading(true);
+        const [usersRes, groupRes] = await Promise.all([
+          apiGet(`/courses/${course_id}/users?limit=${COURSE_USERS_LIMIT}`),
+          apiGet(`/groups/${group_id}`).catch(() => null),
+        ]);
+
+        const allEnrollments = usersRes?.items ?? (Array.isArray(usersRes) ? usersRes : []);
+
+        // Filter enrollments belonging to this group and extract user data
+        const groupUsers = allEnrollments
+          .filter((enrollment) => {
+            // Try multiple ways to get group_id from the enrollment object
+            const groupFromField = parseField(enrollment, "group");
+            const groupIdFromField = groupFromField?.id;
+            const groupIdDirect = enrollment.group_id;
+            
+            const enrollmentGroupId = groupIdFromField ?? groupIdDirect;
+            
+            return String(enrollmentGroupId) === String(group_id);
+          })
+          .map((enrollment) => {
+            // Extract the actual user object from the enrollment
+            const user = parseField(enrollment, "user") ?? enrollment.user ?? enrollment;
+            return {
+              ...user,
+              enrollmentId: enrollment.id,
+              group_id: enrollment.group_id || parseField(enrollment, "group")?.id,
+            };
+          });
+
+        setUsers(groupUsers);
+        setGroupInfo(groupRes);
+      } catch (err) {
+        const msg = err.message || "Мэдээлэл ачааллахад алдаа гарлаа.";
+        setError(msg);
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+      }
     }
-    if (editingExam) {
-      setForm({
-        title: editingExam.title || '',
-        courseId: editingExam.courseId || '',
-        duration: editingExam.duration || 20,
-        description: editingExam.description || '',
-        questions: editingExam.questions?.length ? editingExam.questions : [emptyQuestion()],
-      });
-    }
-  }, [examId, editingExam]);
+    load();
+  }, [course_id, group_id]);
 
-  const selectedCourse = useMemo(() => teacherCourses.find((course) => course.id === form.courseId), [teacherCourses, form.courseId]);
-
-  const updateQuestion = (questionId, patch) => {
-    setForm((prev) => ({ ...prev, questions: prev.questions.map((question) => question.id === questionId ? { ...question, ...patch } : question) }));
-  };
-
-  const addQuestion = () => setForm((prev) => ({ ...prev, questions: [...prev.questions, emptyQuestion()] }));
-
-  const removeQuestion = (questionId) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.length === 1 ? prev.questions : prev.questions.filter((question) => question.id !== questionId),
-    }));
-  };
-
-  const submit = async (event) => {
-    event.preventDefault();
-    if (!selectedCourse) return;
-    const normalized = form.questions.map((question) => ({
-      ...question,
-      options: question.type === 'mcq' ? question.options.filter(Boolean) : [],
-      answer: question.answer,
-    }));
-
-    if (examId && editingExam) {
-      updateExam(examId, { ...form, courseTitle: selectedCourse.title, questions: normalized });
-      setMessage('Шалгалт амжилттай шинэчлэгдлээ.');
-      setTimeout(() => navigate('/team4/teacher/exams'), 700);
-      return;
-    }
-
-    const result = await createExam({ ...form, courseTitle: selectedCourse.title, questions: normalized });
-    setMessage(result?.message || (result?.ok ? 'Шалгалт амжилттай нэмэгдлээ.' : 'Шалгалт нэмэхэд алдаа гарлаа.'));
-
-    if (result?.ok) {
-      setTimeout(() => navigate('/team4/teacher/exams'), 700);
-    }
-  };
-
-  if (examId && !editingExam) {
-    return <section className="card"><div className="empty-box">Засах шалгалт олдсонгүй.</div></section>;
-  }
+  const filtered = useMemo(() => {
+    if (!search.trim()) return users;
+    const q = search.toLowerCase();
+    return users.filter((u) => {
+      const name = `${u.first_name || ""} ${u.last_name || ""}`.toLowerCase();
+      return name.includes(q) || String(u.email || "").toLowerCase().includes(q);
+    });
+  }, [users, search]);
 
   return (
-    <section className="card teacher-form-page">
-      <div className="split-header">
-        <div>
-          <h2 className="card-title">{examId ? 'Шалгалт засах' : 'Шалгалт нэмэх'}</h2>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="sm" onClick={() => navigate(`/team4/courses/${course_id}/groups`)}>
+          <FiArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
+            <FiUsers className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold" style={{ color: "#042f2e" }}>Бүлгийн гишүүд</h1>
+            <p className="text-sm" style={{ color: "#99f6e4" }}>
+              {groupInfo?.name || "—"}
+            </p>
+          </div>
         </div>
-        <Link className="secondary-btn teacher-link-btn" to="/team4/teacher/exams">Жагсаалт руу буцах</Link>
       </div>
-      {message && <div className="success-box">{message}</div>}
-      <form onSubmit={submit}>
-        <div className="form-row"><label className="label">Шалгалтын нэр</label><input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-        <div className="grid-2">
-          <div className="form-row"><label className="label">Хичээл</label><select className="select" value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })}><option value="">Сонгох</option>{teacherCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></div>
-          <div className="form-row"><label className="label">Хугацаа /мин/</label><input className="input" type="number" value={form.duration} onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })} /></div>
-        </div>
-        <div className="form-row"><label className="label">Тайлбар</label><textarea className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-        <div className="teacher-question-area">
-          {form.questions.map((question, index) => (
-            <div className="teacher-question-box" key={question.id}>
-              <div className="split-header teacher-question-title-row">
-                <div className="teacher-question-head">Асуулт {index + 1}</div>
-                <button type="button" className="danger-btn" onClick={() => removeQuestion(question.id)}>Устгах</button>
-              </div>
-              <div className="form-row"><input className="input" placeholder="Асуулт" value={question.text} onChange={(e) => updateQuestion(question.id, { text: e.target.value })} /></div>
-              <div className="form-row"><select className="select" value={question.type} onChange={(e) => updateQuestion(question.id, { type: e.target.value, options: e.target.value === 'mcq' ? [''] : [], answer: e.target.value === 'mcq' ? '0' : 'true' })}><option value="tf">Үнэн / Худал</option><option value="mcq">Сонголттой</option></select></div>
-              {question.type === 'tf' ? (
-                <div className="form-row"><select className="select" value={question.answer} onChange={(e) => updateQuestion(question.id, { answer: e.target.value })}><option value="true">Үнэн</option><option value="false">Худал</option></select></div>
-              ) : (
-                <>
-                  <div className="form-row"><label className="label">Сонголтууд</label>{question.options.map((option, optionIndex) => <input key={optionIndex} className="input teacher-option-input" value={option} onChange={(e) => updateQuestion(question.id, { options: question.options.map((item, idx) => idx === optionIndex ? e.target.value : item) })} placeholder={`Сонголт ${optionIndex + 1}`} />)}<button type="button" className="secondary-btn" onClick={() => updateQuestion(question.id, { options: [...question.options, ''] })}>Сонголт нэмэх</button></div>
-                  <div className="form-row"><label className="label">Зөв хариу</label><select className="select" value={question.answer} onChange={(e) => updateQuestion(question.id, { answer: e.target.value })}>{question.options.map((_, optionIndex) => <option key={optionIndex} value={String(optionIndex)}>{optionIndex + 1}-р сонголт</option>)}</select></div>
-                </>
-              )}
+
+      {/* Search */}
+      <Card>
+        <CardContent className="px-4 pb-4 pt-5">
+          <div className="relative w-full max-w-sm">
+            <FiSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-teal-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Нэр, имэйл хайх..."
+              className="pl-9"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Жагсаалт</CardTitle>
+          <CardDescription>Нийт {filtered.length} гишүүн</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-xl" style={{ background: "#f0fdfa" }} />
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="actions"><button type="button" className="secondary-btn" onClick={addQuestion}>Асуулт нэмэх</button><button className="primary-btn">{examId ? 'Шалгалт шинэчлэх' : 'Шалгалт хадгалах'}</button><button type="button" className="secondary-btn" onClick={() => navigate('/team4/teacher/exams')}>Болих</button></div>
-      </form>
-    </section>
+          ) : error ? (
+            <div className="rounded-xl px-4 py-3 text-sm" style={{ border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626" }}>
+              {error}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-teal-100 py-10 text-center text-sm text-teal-300">
+              Энэ бүлэгт гишүүн олдсонгүй.
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Нэр</TableHead>
+                  <TableHead>Имэйл</TableHead>
+                  <TableHead>Username</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((u) => (
+                  <TableRow key={u.id ?? u.user_id}>
+                    <TableCell className="font-medium font-semibold" style={{ color: "#042f2e" }}>
+                      {[u.last_name, u.first_name].filter(Boolean).join(" ") || "—"}
+                    </TableCell>
+                    <TableCell>{u.email || "—"}</TableCell>
+                    <TableCell>{u.username || "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
