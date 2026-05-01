@@ -73,7 +73,7 @@ const SystemAdminDashboard = () => {
 
   <nav className="flex-1 space-y-2">
     <div 
-      onClick={() => navigate('/team1/teacher/courses')} 
+      onClick={() => navigate('courses/:course_id')} 
        className="p-3.5 hover:bg-white/10 rounded-xl cursor-pointer flex items-center gap-3 text-xs text-blue-200/60 font-bold transition-all hover:text-white group"
        >
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-blue-400">

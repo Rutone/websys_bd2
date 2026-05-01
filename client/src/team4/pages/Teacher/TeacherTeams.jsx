@@ -13,18 +13,24 @@ export default function TeacherTeams() {
     setForm((prev) => ({ ...prev, members: prev.members.includes(memberId) ? prev.members.filter((id) => id !== memberId) : [...prev.members, memberId] }));
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (!selectedCourse) return;
     if (editId) {
-      updateTeam(editId, { ...form, courseTitle: selectedCourse.title });
+      await updateTeam(editId, { ...form, courseTitle: selectedCourse.title });
       setMessage('Баг амжилттай шинэчлэгдлээ.');
-    } else {
-      createTeam({ ...form, courseTitle: selectedCourse.title });
-      setMessage('Баг амжилттай үүслээ.');
+      setForm({ name: '', courseId: '', members: [], attendance: 90 });
+      setEditId('');
+      return;
     }
-    setForm({ name: '', courseId: '', members: [], attendance: 90 });
-    setEditId('');
+
+    const result = await createTeam({ ...form, courseTitle: selectedCourse.title });
+    setMessage(result?.message || (result?.ok ? 'Баг амжилттай үүслээ.' : 'Баг үүсгэхэд алдаа гарлаа.'));
+
+    if (result?.ok) {
+      setForm({ name: '', courseId: '', members: [], attendance: 90 });
+      setEditId('');
+    }
   };
 
   const availableStudents = selectedCourse ? teacherStudents.filter((student) => selectedCourse.students.includes(student.id)) : [];

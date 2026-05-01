@@ -44,7 +44,7 @@ export default function TeacherExamForm() {
     }));
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (!selectedCourse) return;
     const normalized = form.questions.map((question) => ({
@@ -56,11 +56,16 @@ export default function TeacherExamForm() {
     if (examId && editingExam) {
       updateExam(examId, { ...form, courseTitle: selectedCourse.title, questions: normalized });
       setMessage('Шалгалт амжилттай шинэчлэгдлээ.');
-    } else {
-      createExam({ ...form, courseTitle: selectedCourse.title, questions: normalized });
-      setMessage('Шалгалт амжилттай нэмэгдлээ.');
+      setTimeout(() => navigate('/team4/teacher/exams'), 700);
+      return;
     }
-    setTimeout(() => navigate('/team4/teacher/exams'), 700);
+
+    const result = await createExam({ ...form, courseTitle: selectedCourse.title, questions: normalized });
+    setMessage(result?.message || (result?.ok ? 'Шалгалт амжилттай нэмэгдлээ.' : 'Шалгалт нэмэхэд алдаа гарлаа.'));
+
+    if (result?.ok) {
+      setTimeout(() => navigate('/team4/teacher/exams'), 700);
+    }
   };
 
   if (examId && !editingExam) {

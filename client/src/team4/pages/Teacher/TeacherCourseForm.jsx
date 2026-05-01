@@ -38,17 +38,22 @@ export default function TeacherCourseForm() {
     }
   }, [courseId, editingCourse]);
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (courseId && editingCourse) {
-      updateCourse(courseId, form);
+      await updateCourse(courseId, form);
       setMessage('Хичээл амжилттай шинэчлэгдлээ.');
-    } else {
-      createCourse({ ...form, students: [] });
-      setMessage('Хичээл амжилттай нэмэгдлээ.');
-      setForm(initialForm);
+      setTimeout(() => navigate('/team4/teacher/courses'), 700);
+      return;
     }
-    setTimeout(() => navigate('/team4/teacher/courses'), 700);
+
+    const result = await createCourse({ ...form, students: [] });
+    setMessage(result?.message || (result?.ok ? 'Хичээл амжилттай нэмэгдлээ.' : 'Хичээл нэмэхэд алдаа гарлаа.'));
+
+    if (result?.ok) {
+      setForm(initialForm);
+      setTimeout(() => navigate('/team4/teacher/courses'), 700);
+    }
   };
 
   if (courseId && !editingCourse) {

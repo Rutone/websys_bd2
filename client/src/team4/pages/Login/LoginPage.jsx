@@ -10,10 +10,10 @@ export default function LoginPage() {
   const [form, setForm] = useState({ identifier: '', password: '' });
   const [error, setError] = useState('');
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const result = loginUser(form.identifier, form.password);
+    const result = await loginUser(form.identifier, form.password);
 
     if (!result.ok) {
       setError(result.message);
@@ -21,14 +21,14 @@ export default function LoginPage() {
     }
 
     const rolePath = {
-      'system-admin': '/system-admin',
-      'school-admin': '/school-admin',
-      teacher: '/teacher',
-      student: '/student',
-      'system-user': '/system-user',
+      'system-admin': '/team4/system-admin',
+      'school-admin': '/team4/school-admin',
+      teacher: '/team4/teacher',
+      student: '/team4/student',
+      'system-user': '/team4/system-user',
     };
 
-    navigate(`/team4${rolePath[result.user.role] || '/system-user'}`);
+    navigate(rolePath[result.user.role] || '/team4', { replace: true });
   };
 
   return (
@@ -36,18 +36,22 @@ export default function LoginPage() {
       <div className="auth-panel auth-panel--form">
         <div className="auth-badge">Сургуулийн хэрэглэгчийн систем</div>
         <h1 className="auth-title">Нэвтрэх</h1>
-       
+        <p className="auth-subtitle">
+          Энэ хувилбар нь todu.mn API-тай холбогдсон тул имэйл + нууц үгээр нэвтэрнэ.
+        </p>
 
         <form onSubmit={handleSubmit} className="auth-form card">
           {error && <div className="auth-error">{error}</div>}
 
           <div className="form-row">
-            <label className="label">Gmail</label>
+            <label className="label">И-мэйл</label>
             <input
               className="input"
               value={form.identifier}
-              onChange={(e) => setForm({ ...form, identifier: e.target.value })}
-              placeholder="example@gmail.com "
+              onChange={(e) =>
+                setForm({ ...form, identifier: e.target.value })
+              }
+              placeholder="example@edu.mn"
             />
           </div>
 
@@ -57,7 +61,9 @@ export default function LoginPage() {
               className="input"
               type="password"
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, password: e.target.value })
+              }
               placeholder="••••••••"
             />
           </div>
