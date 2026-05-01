@@ -15,13 +15,20 @@ import EditSchoolInfo from "./pages/Teacher/teacherSchoolEdit";
 import StudentSchool from "./pages/Student/studentSchoolInfo";
 import StudentSchoolList from "./pages/Student/studentSchoolList";
 import SysAdminSchoolView from "./pages/Admin/sysAdminSchoolView";
-import TeacherCourseList from "./pages/Teacher/TeacherCourseList";
+import Report from "./pages/Report"; 
+import CourseReport from "./pages/CourseReport";
 
 const Index = () => {
   return (
     <Routes>
       <Route path="/*" element={<Layout />}>
+
+        {/* HOME */}
         <Route index element={<Home />} />
+
+      {/* ✅ REPORT (ЭНЭ Л ЧУХАЛ) */}  
+        <Route path="report" element={<Report />} />
+        <Route path="course-report" element={<CourseReport />} />
         <Route path="example" element={<Example />} />
 
         {/* --- БАГШИЙН ХЭСЭГ --- */}
@@ -45,7 +52,7 @@ const Index = () => {
         {/* --- АДМИН ХЭСЭГ --- */}
         <Route path="sysAdmin" element={<SystemAdminDashboard />} />
         <Route path="sysAdmin/schools/:id" element={<SysAdminSchoolView />} />
-        <Route path="schoolAdmin" element={<SchoolAdminDashboard />} />
+
       </Route>
     </Routes>
   );

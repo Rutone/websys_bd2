@@ -18,6 +18,11 @@ export default function Home() {
       setIsLoginOpen(!isLoginOpen);
     }
   };
+  {user?.role !== "student" && (
+  <Link to="/team1/report">
+    Тайлан
+  </Link>
+)}
 
   const getHeaderContent = () => {
     if (!user || user.id === 0) {
@@ -122,39 +127,51 @@ export default function Home() {
                         </>
                     )}
 
-                    {/* КАРТ: ОЮУТНЫ ЦЭС */}
-                    {user.role === 'student' && (
-                        <>
-                            <MenuCard 
-                                to="/team1/student/home" 
-                                title="Миний сургалт" 
-                                desc="Таны судалж буй хичээлүүд болон явцын мэдээлэл."
-                                icon="📖"
-                            />
-                            <MenuCard 
-                                to="/team1/student/schools" 
-                                title="Сургуулийн жагсаалт" 
-                                desc="Системд бүртгэлтэй сургуулиудын мэдээлэл харах."
-                                icon="🏛️"
-                            />
-                        </>
-                    )}
+                    {/* КАРТ 2 */}
+                    {/* Анхаар: Замаа яг жагсаалт харуулдаг хуудасныхаа зам руу солиорой */}
+                    <Link to="/team1/sysAdmin/schools/:id" className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col h-full">
+                       <div className="text-slate-400 group-hover:text-indigo-600 transition-colors mb-6">
+                          <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                       </div>
+                       <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">Сургуулийн жагсаалт</h3>
+                       <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">Бүртгэлтэй байгаа бүх сургуулийн жагсаалт, ерөнхий мэдээллийг харах.</p>
+                    </Link> 
+                    {/* КАРТ 3 — REPORT */}
+<Link to="/team1/report" className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col h-full">
+  <div className="text-slate-400 group-hover:text-indigo-600 transition-colors mb-6">
+    <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 17v-6m4 6V7m4 10V11M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />
+    </svg>
+  </div>
+  <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">
+    Тайлан
+  </h3>
+  <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">
+    Тайлангийн хэсэг.
+  </p>
+</Link>
 
-                    {/* КАРТ: АДМИН ЦЭС */}
-                    {(user.role === 'admin' || user.role === 'system_admin') && (
-                        <MenuCard 
-                            to="/team1/sysAdmin" 
-                            title="Сургуулийн удирдлага" 
-                            desc="Бүртгэлтэй сургууль, багш нарын мэдээллийг хянах."
-                            icon="⚙️"
-                        />
-                    )}
-                   </>
+<Link to="/team1/course-report" className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col h-full">
+  <div className="text-slate-400 group-hover:text-indigo-600 transition-colors mb-6">
+    📚
+  </div>
+  <h3 className="font-black text-slate-900 text-xl tracking-tight group-hover:text-indigo-600 transition-colors">
+    Хичээлийн тайлан
+  </h3>
+  <p className="text-slate-500 text-sm mt-3 leading-relaxed font-medium">
+    Хичээл тус бүрийн дүн, ирц, сурагчийн тоо болон төлөвийн тайлан.
+  </p>
+</Link>
+                   </>  
+                   
                  ) : (
-                   <div className="col-span-full text-center py-24 bg-white rounded-[3rem] border border-dashed border-slate-200">
-                      <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl">🔒</div>
-                      <h3 className="text-xl font-black text-[#1e235a] mb-2 uppercase italic tracking-tighter">Хандах эрхгүй байна</h3>
-                      <p className="text-slate-400 font-bold text-[11px] uppercase tracking-widest">Системийн боломжуудыг ашиглахын тулд нэвтэрнэ үү</p>
+                  
+                   <div className="col-span-full text-center py-20 px-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                      <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900 mb-2">Нэвтрэх шаардлагатай</h3>
+                      <p className="text-slate-500 font-medium">Системийн цэсүүдийг үзэх болон үйлдэл хийхийн тулд нэвтэрч орно уу.</p>
                    </div>
                  )}
               </div>
