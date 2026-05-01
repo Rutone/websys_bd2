@@ -28,25 +28,62 @@ import {
 import { useToast } from "../../components/ui/Toast";
 import { Pagination } from "../../components/ui/Pagination";
 
+function unwrapItems(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.data?.items)) return data.data.items;
+  if (Array.isArray(data?.users)) return data.users;
+  if (Array.isArray(data?.requests)) return data.requests;
+  if (Array.isArray(data?.result)) return data.result;
+  if (Array.isArray(data?.results)) return data.results;
+  return [];
+}
+
 function getSchoolId(school) {
   return school?.id ?? school?.school_id ?? school?.SCHOOL_ID ?? school?.ID ?? null;
 }
 
-function getRoleName(user, currentSchoolId) {
-  const matchedSchool = (user?.schools || []).find(
-    (s) => String(s.id) === String(currentSchoolId)
-  );
+function getUserId(user) {
+  return user?.id ?? user?.user_id ?? user?.USER_ID ?? user?.user?.id ?? null;
+}
 
-  return matchedSchool?.roles?.[0]?.name || matchedSchool?.role?.name || "-";
+function belongsToSchool(user, schoolId) {
+  const schools = user?.schools || user?.school_roles || user?.user_schools || [];
+  if (!Array.isArray(schools)) return true;
+
+  return schools.some((s) => {
+    const sid = s?.id ?? s?.school_id ?? s?.SCHOOL_ID ?? s?.school?.id;
+    return String(sid) === String(schoolId);
+  });
+}
+
+function getRoleName(user, currentSchoolId) {
+  const schools = user?.schools || user?.school_roles || user?.user_schools || [];
+
+  const matchedSchool = Array.isArray(schools)
+    ? schools.find((s) => {
+        const sid = s?.id ?? s?.school_id ?? s?.SCHOOL_ID ?? s?.school?.id;
+        return String(sid) === String(currentSchoolId);
+      })
+    : null;
+
+  const role =
+    matchedSchool?.roles?.[0] ||
+    matchedSchool?.role ||
+    matchedSchool?.roles ||
+    user?.role ||
+    user?.role_name ||
+    user?.ROLE_NAME;
+
+  return role?.name || role?.role_name || role?.ROLE_NAME || role || "-";
 }
 
 function normalizeRole(roleName) {
   const n = String(roleName || "").toLowerCase();
-
   if (n === "админ" || n === "admin") return "admin";
   if (n === "сургагч" || n === "teacher" || n === "багш") return "teacher";
   if (n === "суралцагч" || n === "student" || n === "оюутан") return "student";
-
   return n;
 }
 
@@ -61,7 +98,7 @@ function getInitials(user) {
 }
 
 function getFullName(user) {
-  return [user?.last_name, user?.first_name].filter(Boolean).join(" ") || "-";
+  return [user?.last_name, user?.first_name].filter(Boolean).join(" ") || user?.username || "-";
 }
 
 function pictureUrl(picture) {
@@ -72,7 +109,6 @@ function pictureUrl(picture) {
 
 function RoleBadge({ roleName }) {
   const role = normalizeRole(roleName);
-
   const styles = {
     admin: "bg-blue-600 text-white",
     teacher: "bg-blue-100 text-blue-700",
@@ -80,25 +116,17 @@ function RoleBadge({ roleName }) {
   };
 
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-        styles[role] || "bg-slate-100 text-slate-600"
-      }`}
-    >
+    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${styles[role] || "bg-slate-100 text-slate-600"}`}>
       {roleName || "-"}
     </span>
   );
 }
 
 function StatusBadge({ isActive }) {
-  const active = Number(isActive) === 1;
+  const active = Number(isActive ?? 1) === 1;
 
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-        active ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500"
-      }`}
-    >
+    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${active ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500"}`}>
       {active ? "Идэвхтэй" : "Идэвхгүй"}
     </span>
   );
@@ -107,7 +135,6 @@ function StatusBadge({ isActive }) {
 function UserAvatar({ user, size = "md" }) {
   const src = pictureUrl(user?.picture);
   const [failed, setFailed] = useState(false);
-
   const sizeClass = size === "lg" ? "h-20 w-20 text-2xl" : "h-12 w-12 text-sm";
 
   if (src && !failed) {
@@ -122,9 +149,7 @@ function UserAvatar({ user, size = "md" }) {
   }
 
   return (
-    <div
-      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-2xl bg-blue-50 font-black text-blue-600`}
-    >
+    <div className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-2xl bg-blue-50 font-black text-blue-600`}>
       {getInitials(user)}
     </div>
   );
@@ -149,6 +174,26 @@ function InfoBox({ icon: Icon, label, value }) {
       </div>
       <p className="mt-2 text-base font-black text-blue-950">{value || "-"}</p>
     </div>
+  );
+}
+
+function InfoMini({ label, value }) {
+  return (
+    <div className="rounded-2xl bg-blue-50/70 p-4">
+      <p className="text-xs font-bold text-blue-400">{label}</p>
+      <p className="mt-1 break-all font-black text-blue-950">{value || "-"}</p>
+    </div>
+  );
+}
+
+function getCurrentUserValue(user) {
+  return (
+    user?.username ||
+    user?.email ||
+    localStorage.getItem("team4_username") ||
+    localStorage.getItem("username") ||
+    localStorage.getItem("current_user") ||
+    "schooladmin"
   );
 }
 
@@ -212,7 +257,6 @@ function ViewUserModal({ user, onClose, onEdit }) {
 
 function EditUserModal({ user, onClose, onSaved }) {
   const toast = useToast();
-
   const [form, setForm] = useState({
     first_name: user?.first_name || "",
     last_name: user?.last_name || "",
@@ -221,7 +265,6 @@ function EditUserModal({ user, onClose, onSaved }) {
     phone: user?.phone || "",
     picture: user?.picture || "",
   });
-
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -254,11 +297,7 @@ function EditUserModal({ user, onClose, onSaved }) {
       );
 
       toast.success("Хэрэглэгчийн мэдээлэл шинэчлэгдлээ.");
-
-      onSaved({
-        ...user,
-        ...form,
-      });
+      onSaved({ ...user, ...form });
     } catch (err) {
       const msg = err.message || "Хадгалахад алдаа гарлаа.";
       setError(msg);
@@ -270,7 +309,6 @@ function EditUserModal({ user, onClose, onSaved }) {
 
   const inputClass =
     "h-14 w-full rounded-2xl border border-blue-100 bg-blue-50/60 px-4 text-sm font-semibold text-blue-950 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100";
-
   const labelClass = "text-xs font-black uppercase tracking-widest text-blue-500";
 
   return (
@@ -300,55 +338,28 @@ function EditUserModal({ user, onClose, onSaved }) {
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label className={labelClass}>Овог</label>
-            <input
-              value={form.last_name}
-              onChange={set("last_name")}
-              className={inputClass}
-              placeholder="Овог"
-            />
+            <input value={form.last_name} onChange={set("last_name")} className={inputClass} />
           </div>
 
           <div className="space-y-2">
             <label className={labelClass}>Нэр *</label>
-            <input
-              value={form.first_name}
-              onChange={set("first_name")}
-              className={inputClass}
-              placeholder="Нэр"
-              required
-            />
+            <input value={form.first_name} onChange={set("first_name")} className={inputClass} required />
           </div>
         </div>
 
         <div className="space-y-2">
           <label className={labelClass}>Ургийн овог</label>
-          <input
-            value={form.family_name}
-            onChange={set("family_name")}
-            className={inputClass}
-            placeholder="Ургийн овог"
-          />
+          <input value={form.family_name} onChange={set("family_name")} className={inputClass} />
         </div>
 
         <div className="space-y-2">
           <label className={labelClass}>Имэйл</label>
-          <input
-            type="email"
-            value={form.email}
-            onChange={set("email")}
-            className={inputClass}
-            placeholder="user@example.com"
-          />
+          <input type="email" value={form.email} onChange={set("email")} className={inputClass} />
         </div>
 
         <div className="space-y-2">
           <label className={labelClass}>Утас</label>
-          <input
-            value={form.phone}
-            onChange={set("phone")}
-            className={inputClass}
-            placeholder="99119911"
-          />
+          <input value={form.phone} onChange={set("phone")} className={inputClass} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
@@ -387,8 +398,7 @@ function DeleteUserModal({ user, loading, onClose, onConfirm }) {
         </h2>
 
         <p className="mx-auto mt-2 max-w-md text-center text-sm font-semibold leading-6 text-slate-500">
-          <b>{getFullName(user)}</b> хэрэглэгчийг устгах гэж байна. Энэ үйлдлийг
-          буцаах боломжгүй.
+          <b>{getFullName(user)}</b> хэрэглэгчийг устгах гэж байна. Энэ үйлдлийг буцаах боломжгүй.
         </p>
 
         <div className="mt-7 flex justify-center gap-3">
@@ -416,7 +426,6 @@ function DeleteUserModal({ user, loading, onClose, onConfirm }) {
 
 function CreateUserModal({ school, onClose, onCreated }) {
   const toast = useToast();
-
   const [form, setForm] = useState({
     first_name: "",
     last_name: "",
@@ -426,7 +435,6 @@ function CreateUserModal({ school, onClose, onCreated }) {
     password: "",
     role_id: "3",
   });
-
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -437,25 +445,10 @@ function CreateUserModal({ school, onClose, onCreated }) {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (!form.first_name.trim()) {
-      setError("Нэр оруулна уу.");
-      return;
-    }
-
-    if (!form.email.trim()) {
-      setError("Имэйл оруулна уу.");
-      return;
-    }
-
-    if (!form.username.trim()) {
-      setError("Username оруулна уу.");
-      return;
-    }
-
-    if (!form.password.trim()) {
-      setError("Нууц үг оруулна уу.");
-      return;
-    }
+    if (!form.first_name.trim()) return setError("Нэр оруулна уу.");
+    if (!form.email.trim()) return setError("Имэйл оруулна уу.");
+    if (!form.username.trim()) return setError("Username оруулна уу.");
+    if (!form.password.trim()) return setError("Нууц үг оруулна уу.");
 
     setSaving(true);
     setError("");
@@ -473,12 +466,7 @@ function CreateUserModal({ school, onClose, onCreated }) {
         })
       );
 
-      const userId =
-        created?.id ||
-        created?.user_id ||
-        created?.data?.id ||
-        created?.data?.user_id;
-
+      const userId = created?.id || created?.user_id || created?.data?.id || created?.data?.user_id;
       const schoolId = getSchoolId(school);
 
       if (userId && schoolId) {
@@ -503,11 +491,7 @@ function CreateUserModal({ school, onClose, onCreated }) {
         phone: form.phone,
         is_active: 1,
         roleName:
-          form.role_id === "1"
-            ? "Админ"
-            : form.role_id === "2"
-              ? "Багш"
-              : "Суралцагч",
+          form.role_id === "1" ? "Админ" : form.role_id === "2" ? "Багш" : "Суралцагч",
       });
     } catch (err) {
       const msg = err.message || "Хэрэглэгч нэмэхэд алдаа гарлаа.";
@@ -520,115 +504,61 @@ function CreateUserModal({ school, onClose, onCreated }) {
 
   const inputClass =
     "h-14 w-full rounded-2xl border border-blue-100 bg-blue-50/60 px-4 text-sm font-semibold text-blue-950 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100";
-
   const labelClass = "text-xs font-black uppercase tracking-widest text-blue-500";
 
   return (
     <Modal>
       <div className="flex items-center justify-between border-b border-blue-100 px-7 py-5">
         <div>
-          <h2 className="text-2xl font-black text-blue-950">
-            Хэрэглэгч нэмэх
-          </h2>
+          <h2 className="text-2xl font-black text-blue-950">Хэрэглэгч нэмэх</h2>
           <p className="mt-1 text-sm font-bold text-blue-500">
             Шинэ хэрэглэгчийн мэдээллийг бөглөнө үү.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-2xl bg-blue-50 p-3 text-blue-600 hover:bg-blue-100"
-        >
+        <button type="button" onClick={onClose} className="rounded-2xl bg-blue-50 p-3 text-blue-600 hover:bg-blue-100">
           <FiX className="h-5 w-5" />
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5 p-7">
-        {error && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-bold text-red-700">
-            {error}
-          </div>
-        )}
+        {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-bold text-red-700">{error}</div>}
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label className={labelClass}>Овог</label>
-            <input
-              value={form.last_name}
-              onChange={set("last_name")}
-              className={inputClass}
-              placeholder="Овог"
-            />
+            <input value={form.last_name} onChange={set("last_name")} className={inputClass} />
           </div>
-
           <div className="space-y-2">
             <label className={labelClass}>Нэр *</label>
-            <input
-              value={form.first_name}
-              onChange={set("first_name")}
-              className={inputClass}
-              placeholder="Нэр"
-              required
-            />
+            <input value={form.first_name} onChange={set("first_name")} className={inputClass} required />
           </div>
         </div>
 
         <div className="space-y-2">
           <label className={labelClass}>Имэйл *</label>
-          <input
-            type="email"
-            value={form.email}
-            onChange={set("email")}
-            className={inputClass}
-            placeholder="user@must.edu.mn"
-            required
-          />
+          <input type="email" value={form.email} onChange={set("email")} className={inputClass} required />
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label className={labelClass}>Username *</label>
-            <input
-              value={form.username}
-              onChange={set("username")}
-              className={inputClass}
-              placeholder="username"
-              required
-            />
+            <input value={form.username} onChange={set("username")} className={inputClass} required />
           </div>
-
           <div className="space-y-2">
             <label className={labelClass}>Утас</label>
-            <input
-              value={form.phone}
-              onChange={set("phone")}
-              className={inputClass}
-              placeholder="99119911"
-            />
+            <input value={form.phone} onChange={set("phone")} className={inputClass} />
           </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label className={labelClass}>Нууц үг *</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={set("password")}
-              className={inputClass}
-              placeholder="••••••••"
-              required
-            />
+            <input type="password" value={form.password} onChange={set("password")} className={inputClass} required />
           </div>
-
           <div className="space-y-2">
             <label className={labelClass}>Эрх</label>
-            <select
-              value={form.role_id}
-              onChange={set("role_id")}
-              className={inputClass}
-            >
+            <select value={form.role_id} onChange={set("role_id")} className={inputClass}>
               <option value="1">Админ</option>
               <option value="2">Багш</option>
               <option value="3">Суралцагч</option>
@@ -637,19 +567,10 @@ function CreateUserModal({ school, onClose, onCreated }) {
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-2xl border border-blue-100 bg-white px-5 py-3 text-sm font-black text-blue-700 hover:bg-blue-50"
-          >
+          <button type="button" onClick={onClose} className="rounded-2xl border border-blue-100 bg-white px-5 py-3 text-sm font-black text-blue-700 hover:bg-blue-50">
             Цуцлах
           </button>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-60">
             <FiPlus className="h-4 w-4" />
             {saving ? "Нэмж байна..." : "Нэмэх"}
           </button>
@@ -659,13 +580,83 @@ function CreateUserModal({ school, onClose, onCreated }) {
   );
 }
 
+function RequestSection({ title, icon: Icon, emptyText, children }) {
+  const items = Array.isArray(children) ? children.filter(Boolean) : children;
+
+  return (
+    <div className="rounded-3xl border border-blue-100 bg-blue-50/40 p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <Icon className="h-5 w-5 text-blue-600" />
+        <h3 className="text-lg font-black text-blue-950">{title}</h3>
+      </div>
+
+      {Array.isArray(items) && items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-blue-200 bg-white px-4 py-10 text-center text-sm font-bold text-blue-500">
+          {emptyText}
+        </div>
+      ) : (
+        <div className="space-y-4">{items}</div>
+      )}
+    </div>
+  );
+}
+
+function RoleRequestCard({ request, working, getRoleLabel, onApprove, onReject }) {
+  return (
+    <div className="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h4 className="text-lg font-black text-blue-950">
+            {request.user_name || request.full_name || request.username || `Хэрэглэгч #${request.user_id || "-"}`}
+          </h4>
+          <p className="mt-1 text-sm font-semibold text-blue-500">
+            Хүсэлт ID: {request.id} · user_id: {request.user_id || request.created_by || "-"}
+          </p>
+        </div>
+
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-blue-700">
+          Хүлээгдэж байна
+        </span>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <InfoMini label="Хүссэн эрх" value={getRoleLabel(request.role_id)} />
+        <InfoMini label="Имэйл" value={request.email || request.user?.email || "-"} />
+        <InfoMini label="Username" value={request.username || request.user?.username || "-"} />
+        <InfoMini label="Утас" value={request.phone || request.user?.phone || "-"} />
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-dashed border-blue-100 bg-white px-4 py-3">
+        <p className="text-xs font-bold text-blue-400">Тайлбар</p>
+        <p className="mt-1 text-sm font-semibold text-blue-950">
+          {request.description || "Тайлбар оруулаагүй"}
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <button type="button" onClick={onApprove} disabled={working} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-60">
+          <FiCheck className="h-4 w-4" />
+          {working ? "Илгээж байна..." : "Зөвшөөрөх"}
+        </button>
+
+        <button type="button" onClick={onReject} disabled={working} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-100 bg-white px-4 py-3 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60">
+          <FiXCircle className="h-4 w-4" />
+          Татгалзах
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function RoleManagementTopPanel({ school }) {
   const toast = useToast();
-
   const [requests, setRequests] = useState([]);
-  const [roles, setRoles] = useState([]);
+  const { user: authUser } = useAuth();
+  const [schoolRequests, setSchoolRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState(null);
+  const [approveRequest, setApproveRequest] = useState(null);
+  const [userCode, setUserCode] = useState("");
 
   const schoolId = getSchoolId(school);
 
@@ -683,18 +674,55 @@ function RoleManagementTopPanel({ school }) {
     return Number(roleId);
   }
 
+  function isTeacherRequest(request) {
+    return normalizeRoleId(request?.role_id) === 2;
+  }
+
+  function isStudentRequest(request) {
+    return normalizeRoleId(request?.role_id) === 3;
+  }
+
+  function needsCode(request) {
+    return isTeacherRequest(request) || isStudentRequest(request);
+  }
+
+  function getCodeLabel(request) {
+    if (isTeacherRequest(request)) return "Багшийн код";
+    if (isStudentRequest(request)) return "Оюутны код";
+    return "Код";
+  }
+
+  function getCodePlaceholder(request) {
+    if (isTeacherRequest(request)) return "Жишээ: T240001";
+    if (isStudentRequest(request)) return "Жишээ: B232270000";
+    return "Код оруулна уу";
+  }
+
+async function loadSchoolRequests() {
+  try {
+    const res = await apiGet("/school-requests");
+    return unwrapItems(res);
+  } catch (err) {
+    console.error("loadSchoolRequests error:", err);
+    return [];
+  }
+}
+
   async function loadData() {
-    if (!schoolId) return;
+    if (!schoolId) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
 
-      const [requestRes, roleRes] = await Promise.all([
+      const [requestRes, schoolReqs] = await Promise.all([
         apiGet(`/schools/${schoolId}/requests`).catch(() => ({ items: [] })),
-        apiGet("/roles").catch(() => ({ items: [] })),
+        loadSchoolRequests(),
       ]);
 
-      const requestItems = requestRes?.items ?? [];
+      const requestItems = unwrapItems(requestRes);
 
       const enrichedRequests = await Promise.all(
         requestItems.map(async (request) => {
@@ -713,9 +741,7 @@ function RoleManagementTopPanel({ school }) {
               ...request,
               user: userData,
               user_name:
-                [userData?.last_name, userData?.first_name]
-                  .filter(Boolean)
-                  .join(" ") ||
+                [userData?.last_name, userData?.first_name].filter(Boolean).join(" ") ||
                 userData?.username ||
                 `Хэрэглэгч #${userId}`,
               email: userData?.email,
@@ -729,9 +755,9 @@ function RoleManagementTopPanel({ school }) {
       );
 
       setRequests(enrichedRequests);
-      setRoles(roleRes?.items ?? []);
-    } catch {
-      toast.error("Эрхийн мэдээлэл авахад алдаа гарлаа.");
+      setSchoolRequests(Array.isArray(schoolReqs) ? schoolReqs : []);
+    } catch (err) {
+      toast.error(err.message || "Хүсэлтийн мэдээлэл авахад алдаа гарлаа.");
     } finally {
       setLoading(false);
     }
@@ -741,149 +767,260 @@ function RoleManagementTopPanel({ school }) {
     loadData();
   }, [schoolId]);
 
-  const pendingRequests = requests.filter((r) => Number(r.status_id) === 10);
+  const pendingRequests = requests.filter(
+    (r) => Number(r.status_id ?? r.status ?? 10) === 10
+  );
 
-        async function handleApprove(request) {
-          if (!schoolId || !request?.id) return;
+  const pendingSchoolRequests = schoolRequests.filter((r) => {
+    const status = Number(r.status_id ?? r.status ?? r.request_status_id ?? 10);
+    return status === 10;
+  });
 
-          setWorkingId(request.id);
+  function openApproveModal(request) {
+    setApproveRequest(request);
 
-          try {
-            await apiPost(
-              `/schools/${schoolId}/requests/${request.id}`,
-              withCurrentUser({})
-            );
+    if (needsCode(request)) {
+      setUserCode(request.username || request.user?.username || "");
+    } else {
+      setUserCode("");
+    }
+  }
 
-            setRequests((prev) =>
-              prev.map((item) =>
-                item.id === request.id ? { ...item, status_id: 20 } : item
-              )
-            );
+  async function approveRoleRequest() {
+  if (!schoolId || !approveRequest?.id) return;
 
-            toast.success("Хүсэлт зөвшөөрөгдлөө.");
-          } catch (err) {
-            console.error("Approve request error:", err);
-            toast.error(err.message || "Хүсэлтийг зөвшөөрөхөд алдаа гарлаа.");
-          } finally {
-            setWorkingId(null);
-          }
-        }
+  const request = approveRequest;
+  const requestId = request.id;
 
-        async function handleReject(request) {
-          if (!schoolId || !request?.id) return;
+  const userId =
+    request?.user_id ||
+    request?.created_by ||
+    request?.user?.id ||
+    request?.user?.user_id;
 
-          setWorkingId(request.id);
+  const roleId = normalizeRoleId(request.role_id);
+  const code = userCode.trim();
 
-          try {
-            await apiDelete(
-              `/schools/${schoolId}/requests/${request.id}`,
-              {
-                request_id: String(request.id),
-              }
-            );
+  if (!userId) {
+    toast.error("Хэрэглэгчийн ID олдсонгүй.");
+    return;
+  }
 
-            setRequests((prev) =>
-              prev.map((item) =>
-                item.id === request.id ? { ...item, status_id: 30 } : item
-              )
-            );
+  if ((roleId === 2 || roleId === 3) && !code) {
+    toast.error(roleId === 2 ? "Багшийн код оруулна уу." : "Оюутны код оруулна уу.");
+    return;
+  }
 
-            toast.success("Хүсэлт татгалзагдлаа.");
-          } catch (err) {
-            console.error("Reject request error:", err);
-            toast.error(err.message || "Хүсэлтийг татгалзахад алдаа гарлаа.");
-          } finally {
-            setWorkingId(null);
-          }
-        }
+  try {
+    setWorkingId(requestId);
 
-  async function handleReject(request) {
-    setWorkingId(request.id);
+    const payload = withCurrentUser({
+      user_id: Number(userId),
+      role_id: roleId,
+      status_id: 20,
+
+      // багш/оюутны код
+      username: code || undefined,
+      code: code || undefined,
+      teacher_code: roleId === 2 ? code : undefined,
+      student_code: roleId === 3 ? code : undefined,
+    });
+
+    await apiPost(`/schools/${schoolId}/requests/${requestId}`, payload);
+
+    setRequests((prev) =>
+      prev.map((item) =>
+        item.id === requestId
+          ? {
+              ...item,
+              status_id: 20,
+              status: 20,
+              username: code || item.username,
+            }
+          : item
+      )
+    );
+
+    toast.success(
+      roleId === 2
+        ? "Багшийн код олгож хүсэлтийг зөвшөөрлөө."
+        : roleId === 3
+          ? "Оюутны код олгож хүсэлтийг зөвшөөрлөө."
+          : "Хүсэлтийг зөвшөөрлөө."
+    );
+
+    setApproveRequest(null);
+    setUserCode("");
+  } catch (err) {
+    toast.error(err.message || "Хүсэлтийг зөвшөөрөхөд алдаа гарлаа.");
+  } finally {
+    setWorkingId(null);
+  }
+}
+  async function rejectRoleRequest(request) {
+    if (!schoolId || !request?.id) return;
 
     try {
-      await apiPut(
-        `/schools/${schoolId}/requests/${request.id}`,
-        withCurrentUser({
-          status_id: 30,
-        })
-      );
+      setWorkingId(request.id);
+      await apiDelete(`/schools/${schoolId}/requests/${request.id}`);
 
       setRequests((prev) =>
         prev.map((item) =>
-          item.id === request.id ? { ...item, status_id: 30 } : item
+          item.id === request.id ? { ...item, status_id: 30, status: 30 } : item
         )
       );
 
-      toast.success("Хүсэлтийг татгалзлаа.");
+      toast.success("Хүсэлт татгалзагдлаа.");
     } catch (err) {
-      toast.error(err.message || "Татгалзахад алдаа гарлаа.");
+      toast.error(err.message || "Хүсэлтийг татгалзахад алдаа гарлаа.");
     } finally {
       setWorkingId(null);
     }
   }
 
+ async function approveSchoolRequest(request) {
+  const requestId = request?.id ?? request?.request_id;
+
+  const currentUser =
+    authUser?.id ||
+    authUser?.user_id ||
+    authUser?.USER_ID ||
+    localStorage.getItem("team4_user_id") ||
+    localStorage.getItem("user_id") ||
+    localStorage.getItem("current_user");
+
+  if (!requestId) {
+    toast.error("Сургуулийн хүсэлтийн ID олдсонгүй.");
+    return;
+  }
+
+  if (!currentUser) {
+    toast.error("Нэвтэрсэн хэрэглэгчийн ID олдсонгүй.");
+    return;
+  }
+
+  try {
+    setWorkingId(`school-${requestId}`);
+
+    await apiPost(`/school-requests/${requestId}/approve`, {
+      current_user: String(currentUser),
+    });
+
+    setSchoolRequests((prev) =>
+      prev.filter(
+        (item) => String(item.id ?? item.request_id) !== String(requestId)
+      )
+    );
+
+    toast.success("Сургууль нэмэх хүсэлт зөвшөөрөгдлөө.");
+  } catch (err) {
+    console.error("approveSchoolRequest error:", err);
+    toast.error(err.message || "Сургууль зөвшөөрөхөд алдаа гарлаа.");
+  } finally {
+    setWorkingId(null);
+  }
+}
+
+
+async function rejectSchoolRequest(request) {
+  const requestId = request?.id ?? request?.request_id;
+
+  if (!requestId) {
+    toast.error("Сургуулийн хүсэлтийн ID олдсонгүй.");
+    return;
+  }
+
+  try {
+    setWorkingId(`school-${requestId}`);
+
+await apiPost(`/school-requests/${requestId}/reject`, {
+  current_user: String(getCurrentUserValue(user)),
+  rejection_reason: "Админ татгалзсан",
+});
+
+    setSchoolRequests((prev) =>
+      prev.filter(
+        (item) => String(item.id ?? item.request_id) !== String(requestId)
+      )
+    );
+
+    toast.success("Сургууль нэмэх хүсэлт татгалзагдлаа.");
+  } catch (err) {
+    console.error("rejectSchoolRequest error:", err);
+    toast.error(err.message || "Сургууль нэмэх хүсэлтийг татгалзахад алдаа гарлаа.");
+  } finally {
+    setWorkingId(null);
+  }
+}
+
   return (
-    <div className="rounded-[34px] border border-blue-100 bg-white p-6 shadow-sm">
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-blue-600 text-white">
-            <FiSliders className="h-6 w-6" />
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-black text-blue-950">
-              Эрхийн удирдлага
-            </h2>
-            <p className="mt-1 text-sm font-semibold text-blue-500">
-              Хүлээгдэж буй эрхийн хүсэлт болон эрхийн жагсаалт
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-blue-50 px-5 py-3 text-sm font-black text-blue-700">
-          {pendingRequests.length} хүлээгдэж буй хүсэлт
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-32 animate-pulse rounded-3xl bg-blue-50" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-5">
-          <div className="rounded-3xl border border-blue-100 bg-blue-50/40 p-5">
-            <div className="mb-4 flex items-center gap-2">
-              <FiClock className="h-5 w-5 text-blue-600" />
-              <h3 className="text-lg font-black text-blue-950">
-                Эрхийн хүсэлтүүд
-              </h3>
+    <>
+      <div className="rounded-[34px] border border-blue-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-blue-600 text-white">
+              <FiSliders className="h-6 w-6" />
             </div>
 
-            {pendingRequests.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-blue-200 bg-white px-4 py-10 text-center text-sm font-bold text-blue-500">
-                Хүлээгдэж буй хүсэлт байхгүй байна.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {pendingRequests.slice(0, 5).map((request) => (
+            <div>
+              <h2 className="text-2xl font-black text-blue-950">Эрхийн удирдлага</h2>
+              <p className="mt-1 text-sm font-semibold text-blue-500">
+                Эрхийн хүсэлт болон сургууль нэмэх хүсэлтийг удирдана.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-blue-50 px-5 py-3 text-sm font-black text-blue-700">
+            {pendingRequests.length + pendingSchoolRequests.length} хүлээгдэж буй хүсэлт
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="grid gap-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-40 animate-pulse rounded-3xl bg-blue-50" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-5">
+            <RequestSection
+              title="Эрхийн хүсэлтүүд"
+              icon={FiClock}
+              emptyText="Хүлээгдэж буй эрхийн хүсэлт байхгүй байна."
+            >
+              {pendingRequests.map((request) => (
+                <RoleRequestCard
+                  key={request.id}
+                  request={request}
+                  working={workingId === request.id}
+                  getRoleLabel={getRoleLabel}
+                  onApprove={() => openApproveModal(request)}
+                  onReject={() => rejectRoleRequest(request)}
+                />
+              ))}
+            </RequestSection>
+
+            <RequestSection
+              title="Сургууль нэмэх хүсэлтүүд"
+              icon={FiPlus}
+              emptyText="Хүлээгдэж буй сургууль нэмэх хүсэлт байхгүй байна."
+            >
+              {pendingSchoolRequests.map((request) => {
+                const requestId = request?.id ?? request?.request_id;
+                const working = workingId === `school-${requestId}`;
+
+                return (
                   <div
-                    key={request.id}
+                    key={requestId}
                     className="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm"
                   >
                     <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                       <div>
                         <h4 className="text-lg font-black text-blue-950">
-                          {request.user_name ||
-                            request.full_name ||
-                            request.username ||
-                            `Хэрэглэгч #${request.user_id || "-"}`}
+                          {request.school_name || request.name || request.title || "Шинэ сургууль"}
                         </h4>
-
                         <p className="mt-1 text-sm font-semibold text-blue-500">
-                          Хүсэлт ID: {request.id} · user_id:{" "}
-                          {request.user_id || request.created_by || "-"}
+                          Хүсэлт ID: {requestId}
                         </p>
                       </div>
 
@@ -893,47 +1030,14 @@ function RoleManagementTopPanel({ school }) {
                     </div>
 
                     <div className="grid gap-3 md:grid-cols-2">
-                      <div className="rounded-2xl bg-blue-50/70 p-4">
-                        <p className="text-xs font-bold text-blue-400">
-                          Хүссэн эрх
-                        </p>
-                        <p className="mt-1 font-black text-blue-950">
-                          {getRoleLabel(request.role_id)}
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-blue-50/70 p-4">
-                        <p className="text-xs font-bold text-blue-400">
-                          Имэйл
-                        </p>
-                        <p className="mt-1 font-black text-blue-950">
-                          {request.email || request.user?.email || "-"}
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-blue-50/70 p-4">
-                        <p className="text-xs font-bold text-blue-400">
-                          Username
-                        </p>
-                        <p className="mt-1 font-black text-blue-950">
-                          {request.username || request.user?.username || "-"}
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-blue-50/70 p-4">
-                        <p className="text-xs font-bold text-blue-400">
-                          Утас
-                        </p>
-                        <p className="mt-1 font-black text-blue-950">
-                          {request.phone || request.user?.phone || "-"}
-                        </p>
-                      </div>
+                      <InfoMini label="Сургуулийн нэр" value={request.school_name || request.name || "-"} />
+                      <InfoMini label="Имэйл" value={request.email || request.admin_email || "-"} />
+                      <InfoMini label="Username" value={request.username || request.admin_username || "-"} />
+                      <InfoMini label="Утас" value={request.phone || request.admin_phone || "-"} />
                     </div>
 
                     <div className="mt-4 rounded-2xl border border-dashed border-blue-100 bg-white px-4 py-3">
-                      <p className="text-xs font-bold text-blue-400">
-                        Тайлбар
-                      </p>
+                      <p className="text-xs font-bold text-blue-400">Тайлбар</p>
                       <p className="mt-1 text-sm font-semibold text-blue-950">
                         {request.description || "Тайлбар оруулаагүй"}
                       </p>
@@ -942,18 +1046,18 @@ function RoleManagementTopPanel({ school }) {
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
                       <button
                         type="button"
-                        onClick={() => handleApprove(request)}
-                        disabled={workingId === request.id}
+                        onClick={() => approveSchoolRequest(request)}
+                        disabled={working}
                         className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-60"
                       >
                         <FiCheck className="h-4 w-4" />
-                        {workingId === request.id ? "Илгээж байна..." : "Зөвшөөрөх"}
+                        {working ? "Илгээж байна..." : "Сургууль зөвшөөрөх"}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => handleReject(request)}
-                        disabled={workingId === request.id}
+                        onClick={() => rejectSchoolRequest(request)}
+                        disabled={working}
                         className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-100 bg-white px-4 py-3 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"
                       >
                         <FiXCircle className="h-4 w-4" />
@@ -961,13 +1065,84 @@ function RoleManagementTopPanel({ school }) {
                       </button>
                     </div>
                   </div>
-                ))}
+                );
+              })}
+            </RequestSection>
+          </div>
+        )}
+      </div>
+
+      {approveRequest && (
+        <Modal>
+          <div className="flex items-center justify-between border-b border-blue-100 px-7 py-5">
+            <div>
+              <h2 className="text-2xl font-black text-blue-950">Хүсэлт зөвшөөрөх</h2>
+              <p className="mt-1 text-sm font-bold text-blue-500">
+                {approveRequest.user_name || approveRequest.username || "Хэрэглэгч"}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setApproveRequest(null);
+                setUserCode("");
+              }}
+              className="rounded-2xl bg-blue-50 p-3 text-blue-600 hover:bg-blue-100"
+            >
+              <FiX className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-7">
+            <div className="rounded-2xl bg-blue-50/70 p-4">
+              <p className="text-xs font-bold text-blue-400">Хүссэн эрх</p>
+              <p className="mt-1 font-black text-blue-950">
+                {getRoleLabel(approveRequest.role_id)}
+              </p>
+            </div>
+
+            {needsCode(approveRequest) && (
+              <div className="space-y-2">
+                <label className="text-xs font-black uppercase tracking-widest text-blue-500">
+                  {getCodeLabel(approveRequest)}
+                </label>
+
+                <input
+                  value={userCode}
+                  onChange={(e) => setUserCode(e.target.value)}
+                  placeholder={getCodePlaceholder(approveRequest)}
+                  className="h-14 w-full rounded-2xl border border-blue-100 bg-blue-50/60 px-4 text-sm font-semibold text-blue-950 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
+                />
               </div>
             )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setApproveRequest(null);
+                  setUserCode("");
+                }}
+                className="rounded-2xl border border-blue-100 bg-white px-5 py-3 text-sm font-black text-blue-700 hover:bg-blue-50"
+              >
+                Цуцлах
+              </button>
+
+              <button
+                type="button"
+                onClick={approveRoleRequest}
+                disabled={workingId === approveRequest.id}
+                className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                <FiCheck className="h-4 w-4" />
+                {workingId === approveRequest.id ? "Зөвшөөрч байна..." : "Зөвшөөрөх"}
+              </button>
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }
 
@@ -1007,13 +1182,23 @@ export default function UserList() {
         setLoading(true);
         setError("");
 
-        const schoolUsersRes = await apiGet(
-          `/schools/${schoolId}/users?limit=10000`
-        );
-        const schoolUsers = schoolUsersRes?.items ?? [];
+        let schoolUsers = [];
+
+        try {
+          const schoolUsersRes = await apiGet(`/schools/${schoolId}/users?limit=10000`);
+          schoolUsers = unwrapItems(schoolUsersRes);
+        } catch {
+          schoolUsers = [];
+        }
+
+        if (schoolUsers.length === 0) {
+          const allUsersRes = await apiGet("/users?limit=10000").catch(() => ({ items: [] }));
+          schoolUsers = unwrapItems(allUsersRes).filter((u) => belongsToSchool(u, schoolId));
+        }
 
         const enrichedUsers = schoolUsers.map((user) => ({
           ...user,
+          id: getUserId(user),
           roleName: getRoleName(user, schoolId),
         }));
 
@@ -1055,12 +1240,9 @@ export default function UserList() {
   function handleSaved(updatedUser) {
     setUsers((prev) =>
       prev.map((item) =>
-        item.id === updatedUser.id
-          ? { ...item, ...updatedUser, roleName: item.roleName }
-          : item
+        item.id === updatedUser.id ? { ...item, ...updatedUser, roleName: item.roleName } : item
       )
     );
-
     setEditUser(null);
   }
 
@@ -1090,8 +1272,8 @@ export default function UserList() {
 
     if (statusFilter !== "all") {
       result = result.filter((u) => {
-        if (statusFilter === "active") return Number(u.is_active) === 1;
-        if (statusFilter === "inactive") return Number(u.is_active) !== 1;
+        if (statusFilter === "active") return Number(u.is_active ?? 1) === 1;
+        if (statusFilter === "inactive") return Number(u.is_active ?? 1) !== 1;
         return true;
       });
     }
@@ -1132,11 +1314,11 @@ export default function UserList() {
     <>
       <div className="space-y-6">
         <RoleManagementTopPanel school={school} />
+
         <div className="rounded-[30px] border border-blue-100 bg-white/90 p-5 shadow-sm">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr_0.8fr_1fr]">
             <div className="relative">
               <FiSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-blue-500" />
-
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1186,9 +1368,7 @@ export default function UserList() {
         <div className="rounded-[32px] border border-blue-100 bg-white p-6 shadow-sm">
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-2xl font-black text-blue-950">
-                Хэрэглэгч ба эрх
-              </h1>
+              <h1 className="text-2xl font-black text-blue-950">Хэрэглэгч ба эрх</h1>
               <p className="mt-1 text-sm font-semibold text-blue-500">
                 Нийт {filteredUsers.length} хэрэглэгч
               </p>
@@ -1202,10 +1382,7 @@ export default function UserList() {
           {loading ? (
             <div className="grid gap-4 lg:grid-cols-2">
               {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="h-36 animate-pulse rounded-[28px] bg-blue-50"
-                />
+                <div key={i} className="h-36 animate-pulse rounded-[28px] bg-blue-50" />
               ))}
             </div>
           ) : filteredUsers.length === 0 ? (
@@ -1224,10 +1401,7 @@ export default function UserList() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-black text-blue-950">
-                          {getFullName(user)}
-                        </h3>
-
+                        <h3 className="text-lg font-black text-blue-950">{getFullName(user)}</h3>
                         <RoleBadge roleName={user.roleName} />
                         <StatusBadge isActive={user.is_active} />
                       </div>
@@ -1291,11 +1465,7 @@ export default function UserList() {
           )}
 
           <div className="mt-6">
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
           </div>
         </div>
       </div>
