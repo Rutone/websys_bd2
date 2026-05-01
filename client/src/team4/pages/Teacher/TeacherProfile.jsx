@@ -255,7 +255,7 @@ export default function TeacherProfile() {
         await refreshUser();
       }
 
-      toast.success("Профайл амжилттай хадгалагдлаа.");
+     
     } catch (err) {
       const msg = err.message || "Профайл хадгалахад алдаа гарлаа.";
       setError(msg);

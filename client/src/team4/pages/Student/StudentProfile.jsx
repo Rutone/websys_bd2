@@ -13,11 +13,10 @@ import {
   FiX,
 } from "react-icons/fi";
 import { useAuth } from "../../utils/AuthContext";
+import { apiGet, apiPut, withCurrentUser } from "../../utils/api";
 import {
   changeMyPassword,
   deleteMyAccount,
-  getMyProfile,
-  getUserById,
 } from "./api/studentProfileApi";
 import { useToast } from "../../components/ui/Toast";
 
@@ -259,14 +258,22 @@ function DeleteAccountModal({ onClose, onDelete, loading }) {
 }
 
 export default function StudentProfile() {
-  const { logout } = useAuth();
+  const { logout, school, refreshUser } = useAuth();
   const toast = useToast();
 
   const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({});
-  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    first_name: "",
+    last_name: "",
+    family_name: "",
+    email: "",
+    username: "",
+    phone: "",
+    picture: "",
+  });
 
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -280,33 +287,34 @@ export default function StudentProfile() {
       setErrorMessage("");
 
       try {
-        const me = await getMyProfile();
-        const fallbackProfile = me?.id ? await getUserById(me.id) : me;
-        const finalProfile = fallbackProfile ?? me;
+        const data = await apiGet("/users/me");
 
-        setProfile(finalProfile);
+        setProfile(data);
 
         setForm({
-          last_name: finalProfile?.last_name || "",
-          first_name: finalProfile?.first_name || "",
-          email: finalProfile?.email || "",
-          username: finalProfile?.username || "",
-          phone: finalProfile?.phone || "",
-          picture: finalProfile?.picture || "",
+          first_name: data?.first_name ?? "",
+          last_name: data?.last_name ?? "",
+          family_name: data?.family_name ?? "",
+          email: data?.email ?? "",
+          username: data?.username ?? "",
+          phone: data?.phone ?? "",
+          picture: data?.picture ?? "",
         });
       } catch (error) {
-        setErrorMessage(
-          error?.message || "Профайл мэдээлэл ачааллахад алдаа гарлаа."
-        );
+        const msg =
+          error?.message || "Профайл мэдээлэл ачааллахад алдаа гарлаа.";
+        setErrorMessage(msg);
+        toast.error(msg);
       } finally {
         setLoading(false);
       }
     }
 
     load();
-  }, []);
+  }, [toast]);
 
-  const school = profile?.schools?.length ? profile.schools[0] : null;
+  const currentSchool =
+    school || (profile?.schools?.length ? profile.schools[0] : null);
 
   const previewProfile = {
     ...profile,
@@ -317,7 +325,7 @@ export default function StudentProfile() {
   const avatarSource = toAvatarSource(previewProfile?.picture);
   const initials = toInitials(previewProfile);
 
-  const roleName = school?.role?.name || "Оюутан";
+  const roleName = currentSchool?.role?.name || "Оюутан";
 
   const fullMeta = useMemo(() => {
     return [
@@ -339,48 +347,53 @@ export default function StudentProfile() {
     ];
   }, [previewProfile]);
 
-  function handleChange(field, value) {
-    setForm((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  function set(key) {
+    return (e) =>
+      setForm((prev) => ({
+        ...prev,
+        [key]: e.target.value,
+      }));
   }
 
-  async function handleEditSave() {
+  async function handleSubmit(e) {
+    e.preventDefault();
+
     setErrorMessage("");
     setSuccessMessage("");
-
+    setSaving(true);
 
     try {
-      const updatedProfile = {
-        ...profile,
-        ...form,
-      };
+      await apiPut(
+        "/users/me",
+        withCurrentUser({
+          first_name: form.first_name,
+          last_name: form.last_name,
+          family_name: form.family_name,
+          phone: form.phone,
+          picture: form.picture,
+        })
+      );
 
-      setProfile(updatedProfile);
-      setEditing(false);
+      setProfile((prev) => ({
+        ...prev,
+        ...form,
+      }));
+
+      if (typeof refreshUser === "function") {
+        await refreshUser();
+      }
 
       const msg = "Профайл амжилттай хадгалагдлаа.";
       setSuccessMessage(msg);
       toast.success(msg);
     } catch (error) {
+      console.error("STUDENT PROFILE SAVE ERROR:", error);
       const msg = error?.message || "Профайл хадгалах үед алдаа гарлаа.";
       setErrorMessage(msg);
       toast.error(msg);
+    } finally {
+      setSaving(false);
     }
-  }
-
-  function handleCancelEdit() {
-    setForm({
-      last_name: profile?.last_name || "",
-      first_name: profile?.first_name || "",
-      email: profile?.email || "",
-      username: profile?.username || "",
-      phone: profile?.phone || "",
-      picture: profile?.picture || "",
-    });
-
-    setEditing(false);
   }
 
   async function handleDeleteAccount(confirmText) {
@@ -468,7 +481,8 @@ export default function StudentProfile() {
               <div className="rounded-3xl bg-white/20 px-5 py-4 backdrop-blur">
                 <p className="text-xs font-bold text-blue-50">Сургууль</p>
                 <p className="mt-1 text-sm font-black">
-                  {school?.name || "Мэдээлэл, Холбооны Технологийн Сургууль"}
+                  {currentSchool?.name ||
+                    "Мэдээлэл, Холбооны Технологийн Сургууль"}
                 </p>
               </div>
 
@@ -505,93 +519,67 @@ export default function StudentProfile() {
         </div>
       </div>
 
-<div className="rounded-[34px] border border-blue-100 bg-white p-7 shadow-sm">
-  <div className="mb-7 flex items-center justify-between gap-4">
-    <div>
-      <h2 className="flex items-center gap-2 text-2xl font-black text-slate-950">
-        <FiEdit2 className="h-6 w-6 text-blue-600" />
-        Профайл засах
-      </h2>
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-[34px] border border-blue-100 bg-white p-7 shadow-sm"
+      >
+        <div className="mb-7 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-2xl font-black text-slate-950">
+              <FiEdit2 className="h-6 w-6 text-blue-600" />
+              Профайл засах
+            </h2>
 
-      <p className="mt-1 text-sm font-bold text-blue-600">
-        Овог, нэр, утас, зураг зэрэг мэдээллээ шинэчилнэ.
-      </p>
-    </div>
+            <p className="mt-1 text-sm font-bold text-blue-600">
+              Овог, нэр, утас, зураг зэрэг мэдээллээ шинэчилнэ.
+            </p>
+          </div>
 
-    <span className="hidden items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-xs font-black text-blue-600 sm:inline-flex">
-      <FiCheckCircle className="h-4 w-4" />
-      Баталгаажсан
-    </span>
-  </div>
+          <span className="hidden items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-xs font-black text-blue-600 sm:inline-flex">
+            <FiCheckCircle className="h-4 w-4" />
+            Баталгаажсан
+          </span>
+        </div>
 
-  <div className="grid gap-5 md:grid-cols-2">
-    <InputBlock
-      label="Овог"
-      value={form.last_name}
-      readOnly={false}
-      onChange={(e) => handleChange("last_name", e.target.value)}
-    />
+        <div className="grid gap-5 md:grid-cols-2">
+          <InputBlock label="Овог" value={form.last_name} onChange={set("last_name")} />
+          <InputBlock label="Нэр" value={form.first_name} onChange={set("first_name")} />
+        </div>
 
-    <InputBlock
-      label="Нэр"
-      value={form.first_name}
-      readOnly={false}
-      onChange={(e) => handleChange("first_name", e.target.value)}
-    />
-  </div>
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <InputBlock label="И-мэйл" value={form.email} readOnly />
+          <InputBlock label="Хэрэглэгчийн нэр" value={form.username} readOnly />
+        </div>
 
-  <div className="mt-5 grid gap-5 md:grid-cols-2">
-    <InputBlock
-      label="И-мэйл"
-      value={form.email}
-      readOnly={false}
-      onChange={(e) => handleChange("email", e.target.value)}
-    />
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <InputBlock label="Утас" value={form.phone} onChange={set("phone")} />
+          <InputBlock
+            label="Профайл зураг URL"
+            value={form.picture}
+            onChange={set("picture")}
+          />
+        </div>
 
-    <InputBlock
-      label="Хэрэглэгчийн нэр"
-      value={form.username}
-      readOnly={false}
-      onChange={(e) => handleChange("username", e.target.value)}
-    />
-  </div>
+        <div className="mt-7 flex flex-wrap justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => setPasswordOpen(true)}
+            className="inline-flex items-center gap-2 rounded-2xl border border-blue-100 bg-white px-7 py-3 text-sm font-black text-blue-700 hover:bg-blue-50"
+          >
+            <FiLock className="h-4 w-4" />
+            Нууц үг солих
+          </button>
 
-  <div className="mt-5 grid gap-5 md:grid-cols-2">
-    <InputBlock
-      label="Утас"
-      value={form.phone}
-      readOnly={false}
-      onChange={(e) => handleChange("phone", e.target.value)}
-    />
-
-    <InputBlock
-      label="Профайл зураг URL"
-      value={form.picture}
-      readOnly={false}
-      onChange={(e) => handleChange("picture", e.target.value)}
-    />
-  </div>
-
-  <div className="mt-7 flex flex-wrap justify-end gap-3">
-    <button
-      type="button"
-      onClick={() => setPasswordOpen(true)}
-      className="inline-flex items-center gap-2 rounded-2xl border border-blue-100 bg-white px-7 py-3 text-sm font-black text-blue-700 hover:bg-blue-50"
-    >
-      <FiLock className="h-4 w-4" />
-      Нууц үг солих
-    </button>
-
-    <button
-      type="button"
-      onClick={handleEditSave}
-      className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-7 py-3 text-sm font-black text-white shadow-lg hover:bg-blue-700"
-    >
-      <FiSave className="h-4 w-4" />
-      Профайл хадгалах
-    </button>
-  </div>
-</div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-7 py-3 text-sm font-black text-white shadow-lg hover:bg-blue-700 disabled:opacity-60"
+          >
+            <FiSave className="h-4 w-4" />
+            {saving ? "Хадгалж байна..." : "Профайл хадгалах"}
+          </button>
+        </div>
+      </form>
 
       {passwordOpen && (
         <ChangePasswordModal
